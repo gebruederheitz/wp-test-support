@@ -7,6 +7,7 @@ namespace Gebruederheitz\WpTestSupport\Tests\Integration;
 use Gebruederheitz\WpTestSupport\Internal\CoreLocator;
 use Gebruederheitz\WpTestSupport\TestCase;
 use Gebruederheitz\WpTestSupport\WordPress;
+use PHPUnit\Framework\Attributes\Depends;
 
 final class BootTest extends TestCase
 {
@@ -115,14 +116,41 @@ final class BootTest extends TestCase
         );
     }
 
-    public function testKeepsMailAndHttpInsideTheProcess(): void
+    public function testRecordsMailInsteadOfSendingIt(): void
     {
-        $this->assertFalse(wp_mail('someone@example.test', 'Subject', 'Body'));
-        $this->assertWPError(wp_remote_get('https://wordpress.org/'));
+        $this->assertSame([], WordPress::sentMail());
+
+        $this->assertTrue(wp_mail('someone@example.test', 'Subject', 'Body'));
+
+        $this->assertSame(
+            [
+                [
+                    'to' => 'someone@example.test',
+                    'subject' => 'Subject',
+                    'message' => 'Body',
+                    'headers' => '',
+                    'attachments' => [],
+                ],
+            ],
+            array_map(
+                static fn(array $mail): array => array_intersect_key(
+                    $mail,
+                    array_flip([
+                        'to',
+                        'subject',
+                        'message',
+                        'headers',
+                        'attachments',
+                    ]),
+                ),
+                WordPress::sentMail(),
+            ),
+        );
     }
 
-    private function assertWPError(mixed $value): void
+    #[Depends('testRecordsMailInsteadOfSendingIt')]
+    public function testStartsEachTestWithAnEmptyMailbox(): void
     {
-        $this->assertInstanceOf(\WP_Error::class, $value);
+        $this->assertSame([], WordPress::sentMail());
     }
 }

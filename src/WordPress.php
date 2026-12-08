@@ -23,6 +23,11 @@ use Throwable;
  */
 final class WordPress
 {
+    private const string TEMP_PREFIX = 'wp-test-support-';
+
+    /** The global holding the mail of the current test (reset after each test). */
+    public const string SENT_MAIL_GLOBAL = 'wp_test_support_sent_mail';
+
     private static ?Config $config = null;
     private static bool $loaded = false;
     private static ?SetupFailed $failure = null;
@@ -88,6 +93,19 @@ final class WordPress
         return self::$loaded;
     }
 
+    /**
+     * The mail wp_mail() was asked to send in the current test, oldest first:
+     * nothing is sent, and wp_mail() reports success.
+     *
+     * @return list<array{to: string|string[], subject: string, message: string, headers: string|string[], attachments: string|string[]}>
+     */
+    public static function sentMail(): array
+    {
+        $mail = $GLOBALS[self::SENT_MAIL_GLOBAL] ?? [];
+
+        return is_array($mail) ? array_values($mail) : [];
+    }
+
     private static function load(Config $config): void
     {
         $vendor = dirname(
@@ -101,8 +119,20 @@ final class WordPress
         $sqlite = self::sqliteDirectory($config, $vendor);
         $version = CoreLocator::version($core);
 
+        self::removeStaleTempDirectories();
         $temp =
-            sys_get_temp_dir() . '/wp-test-support-' . bin2hex(random_bytes(8));
+            sys_get_temp_dir() .
+            '/' .
+            self::TEMP_PREFIX .
+            bin2hex(random_bytes(8));
+        // Removed at the very end of the process: a shutdown function
+        // registered from a shutdown function runs after all the others,
+        // WordPress's own shutdown work included.
+        register_shutdown_function(static function () use ($temp): void {
+            register_shutdown_function(
+                static fn() => Filesystem::remove($temp),
+            );
+        });
 
         $content = $temp . '/content';
         $plugins = $config->pluginDirectory ?? $content . '/plugins';
@@ -127,31 +157,47 @@ final class WordPress
             autoloader: $vendor . '/autoload.php',
         );
 
-        try {
-            self::install($site, $version);
+        self::install($site, $version);
 
-            ErrorCollector::run(
-                sprintf('Loading WordPress %s', $version),
-                static function () use ($site, $config): void {
-                    Loader::load($site, static function () use ($config): void {
-                        WordPressDied::takeOverWpDie();
+        ErrorCollector::run(
+            sprintf('Loading WordPress %s', $version),
+            static function () use ($site, $config): void {
+                Loader::load($site, static function () use ($config): void {
+                    WordPressDied::takeOverWpDie();
 
-                        if ($config->beforeLoad !== null) {
-                            ($config->beforeLoad)();
-                        }
-                    });
-
-                    if ($config->afterLoad !== null) {
-                        ($config->afterLoad)();
+                    if ($config->beforeLoad !== null) {
+                        ($config->beforeLoad)();
                     }
-                },
-            );
-        } finally {
-            // Registered after WordPress's own shutdown work, so that runs
-            // against a database that still exists.
-            register_shutdown_function(
-                static fn() => Filesystem::remove($temp),
-            );
+                });
+
+                if ($config->afterLoad !== null) {
+                    ($config->afterLoad)();
+                }
+            },
+        );
+    }
+
+    /**
+     * Removes what runs that were killed (e.g. with Ctrl-C) left behind;
+     * a day old at least, so a run in progress is never affected.
+     */
+    private static function removeStaleTempDirectories(): void
+    {
+        $dayAgo = time() - 86400;
+
+        foreach (
+            (array) glob(
+                sys_get_temp_dir() . '/' . self::TEMP_PREFIX . '*',
+                GLOB_ONLYDIR,
+            )
+            as $directory
+        ) {
+            if (
+                is_string($directory) &&
+                (int) @filemtime($directory) < $dayAgo
+            ) {
+                Filesystem::remove($directory);
+            }
         }
     }
 

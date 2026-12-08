@@ -16,6 +16,7 @@ require __DIR__ . '/../../../vendor/autoload.php';
 $scenario = $argv[1] ?? '';
 $config = match ($scenario) {
     'not-configured' => null,
+    'working' => new Config(),
     'unknown-theme' => new Config(theme: 'no-such-theme'),
     'unknown-plugin' => new Config(plugins: ['nope/nope.php']),
     'deprecation-while-loading' => new Config(

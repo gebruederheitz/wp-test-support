@@ -81,6 +81,34 @@ final class SetupFailureTest extends TestCase
         );
     }
 
+    public function testRemovesTempDirectoriesThatKilledRunsLeftBehind(): void
+    {
+        $stale =
+            sys_get_temp_dir() .
+            '/wp-test-support-stale' .
+            bin2hex(random_bytes(4));
+        $recent =
+            sys_get_temp_dir() .
+            '/wp-test-support-recent' .
+            bin2hex(random_bytes(4));
+        mkdir($stale . '/content', 0777, true);
+        mkdir($recent);
+        touch($stale, time() - 2 * 86400);
+
+        try {
+            $this->assertSame("booted\nbooted\n", self::runScenario('working'));
+            $this->assertDirectoryDoesNotExist($stale);
+            $this->assertDirectoryExists(
+                $recent,
+                'A run that may still be going is left alone',
+            );
+        } finally {
+            @rmdir($stale . '/content');
+            @rmdir($stale);
+            @rmdir($recent);
+        }
+    }
+
     private static function runScenario(string $scenario): string
     {
         $command = [

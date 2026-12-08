@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gebruederheitz\WpTestSupport\Internal;
 
+use Gebruederheitz\WpTestSupport\WordPress;
 use JsonException;
 
 /**
@@ -135,10 +136,22 @@ final readonly class Site
             0,
         );
         // wp_install() mails the new admin; tests must not send mail either.
-        add_filter('pre_wp_mail', '__return_false', 0, 0);
+        // The mail is recorded (WordPress::sentMail()), and wp_mail() reports
+        // success, as it would on a working site.
+        add_filter('pre_wp_mail', [self::class, 'recordMail'], 0, 2);
         // wp_install() probes permalinks over HTTP, and the test site's host
         // isn't blocked by WP_HTTP_BLOCK_EXTERNAL.
         add_filter('pre_http_request', [self::class, 'blockHttpRequest'], 0, 3);
+    }
+
+    /**
+     * Keeps mail in a global, so the per-test reset empties it.
+     */
+    public static function recordMail(mixed $return, mixed $mail): bool
+    {
+        $GLOBALS[WordPress::SENT_MAIL_GLOBAL][] = $mail;
+
+        return true;
     }
 
     /**
