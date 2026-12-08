@@ -48,6 +48,11 @@ $config = match ($scenario) {
             throw new LogicException('afterLoad broke');
         },
     ),
+    'stand-ins' => (static function (): Config {
+        require __DIR__ . '/stand-ins.php';
+
+        return new Config();
+    })(),
     'no-core' => new Config(wordPressDirectory: __DIR__),
     'no-sqlite' => new Config(sqliteDirectory: __DIR__),
     default => exit("Unknown scenario\n"),

@@ -53,6 +53,10 @@ final class SetupFailureTest extends TestCase
             'exception-after-load',
             'Loading WordPress failed: LogicException: afterLoad broke',
         ];
+        yield 'stand-ins for WordPress functions' => [
+            'stand-ins',
+            "WordPress functions are already defined before WordPress loads:\nadd_action() in",
+        ];
         yield 'no core' => ['no-core', 'is not a WordPress core directory'];
         yield 'no SQLite integration' => [
             'no-sqlite',
