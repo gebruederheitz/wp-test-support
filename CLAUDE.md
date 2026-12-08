@@ -8,10 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 PHPUnit integration tests against real WordPress, in-process, on SQLite. Root namespace
 `Gebruederheitz\WpTestSupport\` → `src/`. The README is the user documentation; keep it in step with the public API.
 
-Public API: `Config`, `WordPress` (`configure()`, `boot()`, `isLoaded()`), `TestCase`, the trait
+Public API: `Config`, `WordPress` (`configure()`, `boot()`, `isLoaded()`, `sentMail()`), `TestCase`, the trait
 `IsolatesWordPressState`, `Exception\SetupFailed`, `Exception\WordPressDied`, and `Sqlite\SqliteIntegration` (its
-version pin). Everything in
-`src/Internal/` is `@internal` and may change in any release.
+version pin). Everything in `src/Internal/` is `@internal` and may change in any release.
 
 ## Licence constraint
 
@@ -55,7 +54,9 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
   core (`Internal\CoreLocator`: config → env → `Composer\InstalledVersions`), the SQLite integration
   (`Sqlite\SqliteIntegration`: pinned GitHub release, SHA-256 checked, cached in `vendor/.cache/wp-test-support`),
   creates a temp dir with `content/` (`WP_CONTENT_DIR`, `db.php` generated from `db.copy`) and the database file, runs the install
-  subprocess, then loads WordPress in-process. Failures are memoised and rethrown.
+  subprocess, then loads WordPress in-process. Any `Throwable` is wrapped in `SetupFailed`, memoised and rethrown:
+  a half-loaded WordPress can't be loaded again. `Internal\FunctionConflicts` refuses to load when WordPress
+  functions (not pluggable ones) are already defined, e.g. unit-test stand-ins.
 - `resources/install.php` + `Internal\Installer` run `wp_install()`, `switch_theme()` and `activate_plugin()` in a
   subprocess (WordPress must be in installing mode for that). Success is the exact line `Installer::SUCCESS`; any
   other output or exit code fails the setup (a `wp_die()` there exits 0 with HTML). `Internal\Site` is the
@@ -70,9 +71,12 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
 - `Internal\ErrorCollector` turns any PHP error/deprecation during install or load into `SetupFailed`: PHPUnit's
   error handler is only active inside tests, so they would otherwise pass silently.
 - `IsolatesWordPressState` snapshots before `setUp()` and restores after `tearDown()` via `Internal\StateSnapshot`:
-  cloned `WP_Hook`s, the globals from `isolatedGlobals()` (by value; `WP_Dependencies` objects cloned), and a
-  database transaction that is rolled back, followed by `wp_cache_flush()`. The temp directory is removed by a
-  shutdown function registered after WordPress's own.
+  cloned `WP_Hook`s; every global by value, with globals added during the test unset (superglobals excepted) and
+  `WP_Dependencies` (with each `_WP_Dependency`) and `WP_Rewrite` cloned; `$wp_rest_server` dropped at the start of
+  each test; `WP_Roles::for_site()` after the restore; the block registries via `Internal\BlockRegistrySnapshot`;
+  and a database transaction that is rolled back, followed by `wp_cache_flush()`. Hooks and globals are restored
+  even if the rollback fails. The temp directory is removed by a shutdown function registered from a shutdown
+  function (so it runs after WordPress's own); directories a day old are swept on boot.
 
 ## Tests
 
