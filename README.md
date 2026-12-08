@@ -175,7 +175,8 @@ downloads it from GitHub on the first run, checks its SHA-256 checksum and keeps
 updated.
 
 To work offline or use another copy, point `Config::$sqliteDirectory` or `WP_TEST_SUPPORT_SQLITE_DIR` at an
-extracted plugin directory (the one holding `wp-includes/sqlite/db.php`).
+extracted plugin directory (the one holding `db.copy` and `wp-includes/sqlite/db.php`). The `db.php` drop-in
+WordPress needs is generated from the plugin's own `db.copy` template in a temporary `wp-content` directory on every run.
 
 ## CI
 
@@ -206,5 +207,6 @@ not on PHP 8.4, WordPress 6.6 and later on both.
 
 ## License
 
-[The Unlicense](LICENSE). The package downloads and loads WordPress and the SQLite integration at test time; it
-contains no code from either.
+This package is released under [the Unlicense](LICENSE). It bundles neither WordPress nor the SQLite integration
+plugin: both are licensed GPL-2.0-or-later and are installed from upstream (WordPress through Composer, the plugin as
+its release download). Running the tests loads them, together with this package and your code, in one PHP process.

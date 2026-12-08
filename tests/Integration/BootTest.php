@@ -36,6 +36,12 @@ final class BootTest extends TestCase
             (string) constant('DB_PATH'),
         );
         $this->assertFileExists((string) constant('DB_PATH'));
+        // Defined by the drop-in generated from db.copy.
+        $this->assertIsString(constant('SQLITE_DB_DROPIN_VERSION'));
+        $this->assertStringStartsWith(
+            "<?php\n// Generated from db.copy by gebruederheitz/wp-test-support.",
+            (string) file_get_contents(WP_CONTENT_DIR . '/db.php'),
+        );
         $this->assertSame('Test Site', get_option('blogname'));
         $this->assertTrue(is_blog_installed());
     }

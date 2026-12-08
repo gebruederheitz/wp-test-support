@@ -17,8 +17,12 @@ version pin). Everything in
 
 The package is Unlicense. **Never commit WordPress core files, files of the SQLite integration plugin (including its
 `db.copy` drop-in template), or code from wordpress-develop's test framework (`wp-phpunit`)**, copied or modified:
-they are GPL. The `db.php` drop-in is generated at runtime (`WordPress::load()`), and the per-test isolation is
-written from scratch.
+they are GPL. The `db.php` drop-in is generated at runtime from the installed plugin's `db.copy`
+(`SqliteIntegration::writeDropIn()`, into the temp `wp-content`), and the per-test isolation is written against
+WordPress's public API without the upstream test framework as a source. Use the plugin's built release (the GitHub
+release zip), not its source tree, where `wp-includes/database` is a symlink into another package. Composite actions
+are our own YAML; don't paste upstream scripts (e.g. `wp-setup.sh`) into them. Whether the licence changes to
+GPL-2.0-or-later is the maintainer's decision.
 
 ## Commands
 
@@ -50,7 +54,7 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
 - `WordPress::boot()` (called from the `#[BeforeClass]` hook of `IsolatesWordPressState`, once per process) resolves
   core (`Internal\CoreLocator`: config → env → `Composer\InstalledVersions`), the SQLite integration
   (`Sqlite\SqliteIntegration`: pinned GitHub release, SHA-256 checked, cached in `vendor/.cache/wp-test-support`),
-  creates a temp dir with `content/` (`WP_CONTENT_DIR`, generated `db.php`) and the database file, runs the install
+  creates a temp dir with `content/` (`WP_CONTENT_DIR`, `db.php` generated from `db.copy`) and the database file, runs the install
   subprocess, then loads WordPress in-process. Failures are memoised and rethrown.
 - `resources/install.php` + `Internal\Installer` run `wp_install()`, `switch_theme()` and `activate_plugin()` in a
   subprocess (WordPress must be in installing mode for that). Success is the exact line `Installer::SUCCESS`; any

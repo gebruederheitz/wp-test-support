@@ -42,12 +42,87 @@ final readonly class SqliteIntegration
         $this->download = $download ?? self::httpGet(...);
     }
 
+    /** The files of the plugin that the tests use. */
+    public const array REQUIRED_FILES = [
+        'db.copy',
+        'wp-includes/sqlite/db.php',
+    ];
+
     /**
-     * Whether a directory holds the plugin's database integration.
+     * Whether a directory holds the plugin: its drop-in template and its
+     * database integration.
      */
     public static function isPluginDirectory(string $directory): bool
     {
-        return is_file($directory . '/wp-includes/sqlite/db.php');
+        foreach (self::REQUIRED_FILES as $file) {
+            if (!is_file($directory . '/' . $file)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Writes the db.php drop-in: the plugin's own db.copy template with its
+     * placeholders filled in, as the plugin does when it is activated.
+     */
+    public static function writeDropIn(
+        string $pluginDirectory,
+        string $target,
+    ): void {
+        $template = @file_get_contents($pluginDirectory . '/db.copy');
+
+        if ($template === false) {
+            throw new SetupFailed(
+                sprintf('Could not read %s/db.copy.', $pluginDirectory),
+            );
+        }
+
+        $placeholders = [
+            '{SQLITE_IMPLEMENTATION_FOLDER_PATH}' => $pluginDirectory,
+            '{SQLITE_PLUGIN}' => basename($pluginDirectory) . '/load.php',
+        ];
+
+        foreach ($placeholders as $placeholder => $value) {
+            if (!str_contains($template, $placeholder)) {
+                throw new SetupFailed(
+                    sprintf(
+                        '%s/db.copy has no %s placeholder; this version of the SQLite integration is not supported.',
+                        $pluginDirectory,
+                        $placeholder,
+                    ),
+                );
+            }
+
+            // The placeholders sit inside single-quoted PHP strings.
+            $template = str_replace(
+                $placeholder,
+                addcslashes($value, "'\\"),
+                $template,
+            );
+        }
+
+        $dropIn = preg_replace(
+            '/^<\?php\b/',
+            "<?php\n// Generated from db.copy by gebruederheitz/wp-test-support.",
+            $template,
+            1,
+            $count,
+        );
+
+        if ($dropIn === null || $count !== 1) {
+            throw new SetupFailed(
+                sprintf(
+                    '%s/db.copy does not start with <?php.',
+                    $pluginDirectory,
+                ),
+            );
+        }
+
+        if (file_put_contents($target, $dropIn) === false) {
+            throw new SetupFailed(sprintf('Could not write %s.', $target));
+        }
     }
 
     /**
@@ -133,9 +208,10 @@ final readonly class SqliteIntegration
             if (!self::isPluginDirectory($extracted)) {
                 throw new SetupFailed(
                     sprintf(
-                        'The SQLite integration archive %s has no %s/wp-includes/sqlite/db.php.',
+                        'The SQLite integration archive %s lacks %s/%s.',
                         $this->version,
                         self::ARCHIVE_ROOT,
+                        implode(' or ', self::REQUIRED_FILES),
                     ),
                 );
             }

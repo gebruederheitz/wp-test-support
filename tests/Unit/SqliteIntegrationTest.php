@@ -134,7 +134,7 @@ final class SqliteIntegrationTest extends TestCase
 
         $this->expectException(SetupFailed::class);
         $this->expectExceptionMessage(
-            'has no plugin-sqlite-database-integration/wp-includes/sqlite/db.php',
+            'lacks plugin-sqlite-database-integration/db.copy or wp-includes/sqlite/db.php',
         );
 
         try {
@@ -164,6 +164,43 @@ final class SqliteIntegrationTest extends TestCase
         $integration->directory();
     }
 
+    public function testWritesTheDropInFromThePluginsTemplate(): void
+    {
+        $plugin = $this->cache . "/plugin's copy";
+        mkdir($plugin, 0777, true);
+        file_put_contents($plugin . '/db.copy', self::TEMPLATE);
+
+        SqliteIntegration::writeDropIn($plugin, $this->cache . '/db.php');
+        $dropIn = (string) file_get_contents($this->cache . '/db.php');
+
+        $this->assertStringStartsWith(
+            "<?php\n// Generated from db.copy by gebruederheitz/wp-test-support.\n",
+            $dropIn,
+        );
+        $this->assertStringNotContainsString('{SQLITE_', $dropIn);
+        $this->assertSame(
+            [$plugin, "plugin's copy/load.php"],
+            include $this->cache . '/db.php',
+            'Placeholders filled in, quotes escaped',
+        );
+    }
+
+    public function testRefusesATemplateWithoutThePlaceholders(): void
+    {
+        mkdir($this->cache, 0777, true);
+        file_put_contents($this->cache . '/db.copy', "<?php\nreturn [];\n");
+
+        $this->expectException(SetupFailed::class);
+        $this->expectExceptionMessage(
+            'has no {SQLITE_IMPLEMENTATION_FOLDER_PATH} placeholder',
+        );
+
+        SqliteIntegration::writeDropIn($this->cache, $this->cache . '/db.php');
+    }
+
+    /** Stands in for the plugin's db.copy: just its two placeholders. */
+    private const string TEMPLATE = "<?php\nreturn ['{SQLITE_IMPLEMENTATION_FOLDER_PATH}', '{SQLITE_PLUGIN}'];\n";
+
     private static function archive(
         string $root = 'plugin-sqlite-database-integration',
     ): string {
@@ -172,6 +209,7 @@ final class SqliteIntegrationTest extends TestCase
         $zip->open($file, ZipArchive::OVERWRITE);
         $zip->addFromString($root . '/wp-includes/sqlite/db.php', "<?php\n");
         $zip->addFromString($root . '/load.php', "<?php\n");
+        $zip->addFromString($root . '/db.copy', self::TEMPLATE);
         $zip->close();
         $archive = (string) file_get_contents($file);
         unlink($file);
