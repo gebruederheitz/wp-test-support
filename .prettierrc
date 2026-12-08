@@ -1,0 +1,8 @@
+{
+    "singleQuote": true,
+    "tabWidth": 4,
+    "useTabs": false,
+    "phpVersion": "composer",
+    "plugins": ["@prettier/plugin-php"],
+    "trailingCommaPHP": true
+}

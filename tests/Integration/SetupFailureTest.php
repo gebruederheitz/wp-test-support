@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Gebruederheitz\WpTestSupport\Tests\Integration;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Broken setups fail with a message that says what to fix, every time boot()
+ * is called. Each scenario runs in a process of its own, since WordPress can
+ * only be loaded once per process.
+ */
+final class SetupFailureTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function scenarios(): iterable
+    {
+        yield 'not configured' => [
+            'not-configured',
+            'WordPress is not configured: call',
+        ];
+        yield 'unknown theme' => [
+            'unknown-theme',
+            'The theme no-such-theme is not in any theme directory',
+        ];
+        yield 'unknown plugin' => [
+            'unknown-plugin',
+            'Could not activate the plugin nope/nope.php',
+        ];
+        yield 'deprecation while loading' => [
+            'deprecation-while-loading',
+            'raised 1 error(s) on PHP ' .
+            PHP_VERSION .
+            ":\nDeprecated: Something old in",
+        ];
+        yield 'no core' => ['no-core', 'is not a WordPress core directory'];
+        yield 'no SQLite integration' => [
+            'no-sqlite',
+            'is not the SQLite integration plugin',
+        ];
+    }
+
+    #[DataProvider('scenarios')]
+    public function testExplainsWhatWentWrong(
+        string $scenario,
+        string $expected,
+    ): void {
+        $output = self::runScenario($scenario);
+
+        $this->assertStringContainsString('attempt 1: ', $output);
+        $this->assertStringContainsString($expected, $output);
+        $this->assertStringNotContainsString('booted', $output);
+        $this->assertSame(
+            substr_count($output, 'attempt 1: '),
+            substr_count($output, 'attempt 2: '),
+            'The second attempt fails the same way',
+        );
+    }
+
+    private static function runScenario(string $scenario): string
+    {
+        $command = [
+            PHP_BINARY,
+            __DIR__ . '/../Fixtures/processes/boot.php',
+            $scenario,
+        ];
+        $log = tmpfile();
+        self::assertIsResource($log);
+        $process = proc_open($command, [1 => $log, 2 => $log], $pipes);
+        self::assertIsResource($process);
+        proc_close($process);
+        rewind($log);
+        $output = (string) stream_get_contents($log);
+        fclose($log);
+
+        return $output;
+    }
+}

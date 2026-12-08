@@ -1,0 +1,195 @@
+# wp-test-support
+
+Run PHPUnit integration tests against **real WordPress**, in-process, on **SQLite**: no database server, no Docker,
+no hand-written stand-ins for WordPress functions. A Composer dev package for the gebruederheitz WordPress libraries.
+
+On first use in a PHPUnit run, the package installs WordPress into a fresh temporary SQLite database, loads it into
+the test process and puts WordPress state back after every test. A run with a handful of tests takes about a second.
+
+## Requirements
+
+- PHP and PHPUnit as required in [`composer.json`](composer.json), with the `pdo_sqlite` and `zip` extensions.
+- WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 6.4
+  is the oldest version supported (see [WordPress versions](#wordpress-versions)).
+- Network access on the first run, to download the SQLite integration (see [SQLite integration](#sqlite-integration)).
+
+## Installation
+
+```bash
+composer require --dev gebruederheitz/wp-test-support johnpbloch/wordpress-core
+```
+
+The package finds WordPress core wherever Composer installed it, including the `extra.wordpress-install-dir` of
+`johnpbloch/wordpress-core-installer`.
+
+## Setup
+
+Configure WordPress in the bootstrap file of your PHPUnit configuration. This loads nothing yet: WordPress is
+installed and loaded when the first test that needs it runs.
+
+```php
+// tests/bootstrap.php
+use Gebruederheitz\WpTestSupport\Config;
+use Gebruederheitz\WpTestSupport\WordPress;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+WordPress::configure(
+    new Config(
+        themeDirectories: [__DIR__ . '/Fixtures/themes'],
+        theme: 'my-fixture-theme',
+        admin: true,
+    ),
+);
+```
+
+Every argument is optional:
+
+| Argument | Default | Purpose |
+|---|---|---|
+| `wordPressDirectory` | env `WP_TEST_SUPPORT_WORDPRESS_DIR`, else Composer's `johnpbloch/wordpress-core` (or `roots/wordpress-no-content`) | WordPress core to load. |
+| `themeDirectories` | `[]` | Directories holding fixture themes, registered with `register_theme_directory()`. Core's bundled themes are always available, e.g. as parent themes. |
+| `theme` | the version's default theme | Theme (directory name) to activate. |
+| `pluginDirectory` | an empty directory | `WP_PLUGIN_DIR`, for fixture plugins. |
+| `plugins` | `[]` | Plugins to activate during the install, relative to `pluginDirectory` (`'demo/demo.php'`). Their activation hooks run. |
+| `admin` | `false` | Load WordPress as an admin request: `WP_ADMIN` is set and `wp-admin/includes/admin.php` is loaded. |
+| `beforeLoad` | – | Closure run before `wp-settings.php`. WordPress functions don't exist yet; use `WordPress::addEarlyHook()` to hook into the load. |
+| `afterLoad` | – | Closure run once WordPress is loaded (after `init` and `wp_loaded`). |
+| `sqliteDirectory` | env `WP_TEST_SUPPORT_SQLITE_DIR` | A copy of the SQLite integration plugin on disk, instead of the download. |
+| `cacheDirectory` | env `WP_TEST_SUPPORT_CACHE_DIR`, else `vendor/.cache/wp-test-support` | Where the downloaded SQLite integration is kept. |
+
+To act on a hook that fires while WordPress loads, register it before the load:
+
+```php
+new Config(
+    beforeLoad: static function (): void {
+        WordPress::addEarlyHook('plugins_loaded', static function (): void {
+            MyLibrary::register();
+        });
+    },
+);
+```
+
+### Unit and integration suites
+
+Keep tests that need no WordPress in a suite of their own, and run each suite in its own process: once WordPress is
+loaded, it stays loaded for the rest of the process.
+
+```xml
+<!-- phpunit.xml.dist -->
+<phpunit bootstrap="tests/bootstrap.php" failOnDeprecation="true" failOnNotice="true" failOnWarning="true" ...>
+    <testsuites>
+        <testsuite name="unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="integration">
+            <directory>tests/Integration</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
+```
+
+```bash
+vendor/bin/phpunit --testsuite unit && vendor/bin/phpunit --testsuite integration
+```
+
+The unit suite never loads WordPress, because only the integration tests extend this package's `TestCase`.
+
+## Writing an integration test
+
+Extend `Gebruederheitz\WpTestSupport\TestCase` and use WordPress as it is:
+
+```php
+use Gebruederheitz\WpTestSupport\TestCase;
+
+final class HelpPageTest extends TestCase
+{
+    public function testAddsTheHelpPageToTheAppearanceMenu(): void
+    {
+        wp_set_current_user(1); // the administrator created by the install
+
+        (new HelpPage())->register();
+        do_action('admin_menu');
+
+        $this->assertContains('help', array_column($GLOBALS['submenu']['themes.php'], 2));
+    }
+}
+```
+
+If your tests already have a base class, use the trait `Gebruederheitz\WpTestSupport\IsolatesWordPressState` in it
+instead.
+
+### What is reset after each test
+
+The package takes a snapshot before each test (before `setUp()`) and restores it after the test (after
+`tearDown()`):
+
+- **Hooks:** every filter and action added or removed, and the counts behind `did_action()` and `doing_filter()`.
+- **The database:** each test runs in a transaction that is rolled back, and the object cache is flushed. Override
+  `isolatesDatabase()` to return `false` for a test class that must commit.
+- **Globals:** the current user, the admin menu (`$menu`, `$submenu` and the globals around them), the theme and
+  template paths, shortcodes, the main query and `$post`, and `$_GET`, `$_POST`, `$_REQUEST` and `$_SERVER`. Extend
+  the list by overriding `isolatedGlobals()`:
+
+  ```php
+  protected static function isolatedGlobals(): array
+  {
+      return [...parent::isolatedGlobals(), 'my_plugin_registry'];
+  }
+  ```
+
+Globals are put back by value: a global that a test reassigns is restored, but changes made inside an object that a
+global holds are not. Not reset at all: constants, static variables and properties, defined functions and classes,
+and new globals a test creates.
+
+### Strictness
+
+Any PHP error, warning, notice or deprecation raised while WordPress installs or loads fails the setup with a
+`SetupFailed` exception that lists them. PHPUnit itself only watches the tests, so without this a deprecation in
+WordPress core or in your fixtures would go unnoticed. Inside tests, your PHPUnit configuration decides; with
+`WP_DEBUG` on, WordPress reports `_doing_it_wrong()` and deprecated calls as notices and deprecations.
+
+Mail is never sent, outgoing HTTP requests are blocked (`WP_HTTP_BLOCK_EXTERNAL`) and WP-Cron doesn't run.
+
+## SQLite integration
+
+WordPress runs on the official [SQLite integration](https://github.com/WordPress/sqlite-database-integration). The
+package pins one release (`VERSION` and `SHA256` in [`src/Sqlite/SqliteIntegration.php`](src/Sqlite/SqliteIntegration.php)),
+downloads it from GitHub on the first run, checks its SHA-256 checksum and keeps it in the cache directory. Inside
+`vendor/`, the cache is part of whatever already caches `vendor/` in CI, and it is refreshed when the package is
+updated.
+
+To work offline or use another copy, point `Config::$sqliteDirectory` or `WP_TEST_SUPPORT_SQLITE_DIR` at an
+extracted plugin directory (the one holding `wp-includes/sqlite/db.php`).
+
+## CI
+
+Run the integration suite once per WordPress version by changing the core dependency before the tests. In a GitHub
+Actions matrix:
+
+```yaml
+strategy:
+  matrix:
+    php: ['8.3', '8.4']
+    wordpress: ['locked', '6.4']
+steps:
+  # ... checkout, PHP, Composer cache
+  - name: Use WordPress ${{ matrix.wordpress }}
+    if: matrix.wordpress != 'locked'
+    run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
+  - run: vendor/bin/phpunit --testsuite integration
+```
+
+This repository's own workflow, [`.github/workflows/test.yml`](.github/workflows/test.yml), is a complete example.
+
+## WordPress versions
+
+The package is tested against the WordPress version in `composer.lock` and against WordPress 6.4, the declared
+minimum, on every PHP line in the CI matrix. WordPress itself raises deprecations while loading on PHP lines newer
+than it supports, and the strict setup turns them into failures: WordPress 6.4 and 6.5 load cleanly on PHP 8.3 but
+not on PHP 8.4, WordPress 6.6 and later on both.
+
+## License
+
+[The Unlicense](LICENSE). The package downloads and loads WordPress and the SQLite integration at test time; it
+contains no code from either.

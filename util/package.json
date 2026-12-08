@@ -1,0 +1,26 @@
+{
+    "name": "@gebruederheitz/wp-test-support-util",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Utilities for the gebruederheitz/wp-test-support PHP composer package",
+    "main": "",
+    "scripts": {
+        "lint": "prettier -c --config ../.prettierrc ../src/ ../resources/ ../tests/",
+        "release": "release-it --only-version"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/gebruederheitz/wp-test-support.git"
+    },
+    "author": "/gebrüderheitz <kontakt@gebruederheitz.de>",
+    "license": "Unlicense",
+    "bugs": {
+        "url": "https://github.com/gebruederheitz/wp-test-support/issues"
+    },
+    "homepage": "https://github.com/gebruederheitz/wp-test-support#readme",
+    "dependencies": {
+        "@prettier/plugin-php": "^0.26.0",
+        "prettier": "^3.10.2",
+        "release-it": "^21.2.0"
+    }
+}
