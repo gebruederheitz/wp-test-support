@@ -21,6 +21,9 @@ final class Loader
     public static function load(Site $site, ?Closure $beforeLoad = null): void
     {
         $site->defineConstants();
+        // wp-settings.php loads the plugin API with require_once, so loading
+        // it first is safe and lets hooks be added before WordPress runs.
+        require_once ABSPATH . 'wp-includes/plugin.php';
         $site->addEarlyHooks();
 
         if ($beforeLoad !== null) {

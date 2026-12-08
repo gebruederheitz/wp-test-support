@@ -16,13 +16,10 @@ WordPress::configure(
         plugins: ['fixture-plugin/fixture-plugin.php'],
         admin: true,
         beforeLoad: static function (): void {
-            WordPress::addEarlyHook(
-                'muplugins_loaded',
-                static function (): void {
-                    $GLOBALS['wpts_early_hook_ran'] =
-                        did_action('plugins_loaded') === 0;
-                },
-            );
+            add_action('muplugins_loaded', static function (): void {
+                $GLOBALS['wpts_early_hook_ran'] =
+                    did_action('plugins_loaded') === 0;
+            });
         },
         afterLoad: static function (): void {
             $GLOBALS['wpts_after_load_ran'] = did_action('init') === 1;

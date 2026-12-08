@@ -15,11 +15,8 @@ use Gebruederheitz\WpTestSupport\Exception\SetupFailed;
  */
 final class CoreLocator
 {
-    /** Composer packages that hold WordPress core, in the order tried. */
-    public const array PACKAGES = [
-        'johnpbloch/wordpress-core',
-        'roots/wordpress-no-content',
-    ];
+    /** The Composer package that holds WordPress core, bundled themes included. */
+    public const string PACKAGE = 'johnpbloch/wordpress-core';
 
     /**
      * @param ?string $configured Config::$wordPressDirectory or the environment variable
@@ -44,19 +41,17 @@ final class CoreLocator
 
         $installPath ??= self::composerInstallPath(...);
 
-        foreach (self::PACKAGES as $package) {
-            $path = $installPath($package);
+        $path = $installPath(self::PACKAGE);
 
-            if ($path !== null && self::isCore($path)) {
-                return self::normalise($path);
-            }
+        if ($path !== null && self::isCore($path)) {
+            return self::normalise($path);
         }
 
         throw new SetupFailed(
             sprintf(
                 'WordPress core was not found. Install it as a dev dependency (composer require --dev %s), ' .
                     'or point Config::$wordPressDirectory or the environment variable WP_TEST_SUPPORT_WORDPRESS_DIR at it.',
-                self::PACKAGES[0],
+                self::PACKAGE,
             ),
         );
     }

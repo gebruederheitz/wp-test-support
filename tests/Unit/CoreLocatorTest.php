@@ -68,21 +68,6 @@ final class CoreLocatorTest extends TestCase
         );
     }
 
-    public function testFallsBackToTheNextPackage(): void
-    {
-        $installPath = fn(string $package): ?string => match ($package) {
-            'johnpbloch/wordpress-core' => $this->root .
-                '/vendor/johnpbloch/wordpress-core',
-            'roots/wordpress-no-content' => $this->root . '/.wp/wordpress',
-            default => null,
-        };
-
-        $this->assertSame(
-            $this->root . '/.wp/wordpress/',
-            CoreLocator::locate(null, $installPath),
-        );
-    }
-
     public function testExplainsWhatToDoWhenNothingIsInstalled(): void
     {
         $this->expectException(SetupFailed::class);

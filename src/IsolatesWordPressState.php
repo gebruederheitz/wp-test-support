@@ -46,7 +46,8 @@ trait IsolatesWordPressState
     /**
      * Globals restored after each test, by value: a global reassigned or
      * unset in a test is put back, but changes to the inside of an object
-     * a global holds are not undone. Add to the list with
+     * a global holds are not undone (except for $wp_scripts and $wp_styles,
+     * which are copied). Add to the list with
      * [...parent::isolatedGlobals(), 'my_global'].
      *
      * @return list<string>
@@ -85,6 +86,17 @@ trait IsolatesWordPressState
             'parent_file',
             'submenu_file',
             'current_screen',
+            // Settings API and meta boxes
+            'wp_registered_settings',
+            'new_allowed_options',
+            'wp_settings_sections',
+            'wp_settings_fields',
+            'wp_settings_errors',
+            'wp_meta_boxes',
+            // Registered and enqueued scripts and styles (copied, so
+            // registering or enqueueing in a test is undone as well)
+            'wp_scripts',
+            'wp_styles',
             // Theme and templates
             'wp_theme_directories',
             'wp_stylesheet_path',
@@ -98,6 +110,7 @@ trait IsolatesWordPressState
             '_GET',
             '_POST',
             '_REQUEST',
+            '_COOKIE',
             '_SERVER',
         ];
     }

@@ -6,10 +6,11 @@ namespace Gebruederheitz\WpTestSupport;
 
 use Composer\Autoload\ClassLoader;
 use Gebruederheitz\WpTestSupport\Exception\SetupFailed;
+use Gebruederheitz\WpTestSupport\Exception\WordPressDied;
 use Gebruederheitz\WpTestSupport\Internal\CoreLocator;
 use Gebruederheitz\WpTestSupport\Internal\ErrorCollector;
 use Gebruederheitz\WpTestSupport\Internal\Filesystem;
-use Gebruederheitz\WpTestSupport\Internal\HookPreloader;
+use Gebruederheitz\WpTestSupport\Internal\Installer;
 use Gebruederheitz\WpTestSupport\Internal\Loader;
 use Gebruederheitz\WpTestSupport\Internal\Site;
 use Gebruederheitz\WpTestSupport\Sqlite\SqliteIntegration;
@@ -78,20 +79,6 @@ final class WordPress
         return self::$loaded;
     }
 
-    /**
-     * Adds a hook callback; before WordPress is loaded (in Config::$beforeLoad),
-     * too, so it can act on hooks fired while WordPress loads, such as
-     * muplugins_loaded, plugins_loaded, after_setup_theme or init.
-     */
-    public static function addEarlyHook(
-        string $hook,
-        callable $callback,
-        int $priority = 10,
-        int $acceptedArgs = 1,
-    ): void {
-        HookPreloader::add($hook, $callback, $priority, $acceptedArgs);
-    }
-
     private static function load(Config $config): void
     {
         $vendor = dirname(
@@ -107,7 +94,6 @@ final class WordPress
 
         $temp =
             sys_get_temp_dir() . '/wp-test-support-' . bin2hex(random_bytes(8));
-        register_shutdown_function(static fn() => Filesystem::remove($temp));
 
         $content = $temp . '/content';
         $plugins = $config->pluginDirectory ?? $content . '/plugins';
@@ -138,18 +124,32 @@ final class WordPress
             autoloader: $vendor . '/autoload.php',
         );
 
-        self::install($site, $version);
+        try {
+            self::install($site, $version);
 
-        ErrorCollector::run(
-            sprintf('Loading WordPress %s', $version),
-            static function () use ($site, $config): void {
-                Loader::load($site, $config->beforeLoad);
+            ErrorCollector::run(
+                sprintf('Loading WordPress %s', $version),
+                static function () use ($site, $config): void {
+                    Loader::load($site, static function () use ($config): void {
+                        WordPressDied::takeOverWpDie();
 
-                if ($config->afterLoad !== null) {
-                    ($config->afterLoad)();
-                }
-            },
-        );
+                        if ($config->beforeLoad !== null) {
+                            ($config->beforeLoad)();
+                        }
+                    });
+
+                    if ($config->afterLoad !== null) {
+                        ($config->afterLoad)();
+                    }
+                },
+            );
+        } finally {
+            // Registered after WordPress's own shutdown work, so that runs
+            // against a database that still exists.
+            register_shutdown_function(
+                static fn() => Filesystem::remove($temp),
+            );
+        }
     }
 
     private static function sqliteDirectory(
@@ -172,10 +172,7 @@ final class WordPress
             return rtrim((string) realpath($configured), '/');
         }
 
-        $cache =
-            $config->cacheDirectory ??
-            (self::env('WP_TEST_SUPPORT_CACHE_DIR') ??
-                $vendor . '/.cache/wp-test-support');
+        $cache = $config->cacheDirectory ?? $vendor . '/.cache/wp-test-support';
 
         return (new SqliteIntegration($cache))->directory();
     }
@@ -213,7 +210,9 @@ final class WordPress
         $output = (string) stream_get_contents($log);
         fclose($log);
 
-        if ($exitCode !== 0 || trim($output) !== '') {
+        // A wp_die() during the install exits 0 with HTML, so success is the
+        // installer's own message and nothing else.
+        if ($exitCode !== 0 || trim($output) !== Installer::SUCCESS) {
             throw new SetupFailed(
                 sprintf(
                     "Installing WordPress %s (%s) failed with exit code %d:\n%s",

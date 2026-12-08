@@ -8,8 +8,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 PHPUnit integration tests against real WordPress, in-process, on SQLite. Root namespace
 `Gebruederheitz\WpTestSupport\` → `src/`. The README is the user documentation; keep it in step with the public API.
 
-Public API: `Config`, `WordPress` (`configure()`, `boot()`, `isLoaded()`, `addEarlyHook()`), `TestCase`, the trait
-`IsolatesWordPressState`, `Exception\SetupFailed`, and `Sqlite\SqliteIntegration` (its version pin). Everything in
+Public API: `Config`, `WordPress` (`configure()`, `boot()`, `isLoaded()`), `TestCase`, the trait
+`IsolatesWordPressState`, `Exception\SetupFailed`, `Exception\WordPressDied`, and `Sqlite\SqliteIntegration` (its
+version pin). Everything in
 `src/Internal/` is `@internal` and may change in any release.
 
 ## Licence constraint
@@ -52,16 +53,22 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
   creates a temp dir with `content/` (`WP_CONTENT_DIR`, generated `db.php`) and the database file, runs the install
   subprocess, then loads WordPress in-process. Failures are memoised and rethrown.
 - `resources/install.php` + `Internal\Installer` run `wp_install()`, `switch_theme()` and `activate_plugin()` in a
-  subprocess (WordPress must be in installing mode for that). `Internal\Site` is the JSON-serialisable description
-  both sides share; it defines the `wp-config.php` constants and the early hooks.
+  subprocess (WordPress must be in installing mode for that). Success is the exact line `Installer::SUCCESS`; any
+  other output or exit code fails the setup (a `wp_die()` there exits 0 with HTML). `Internal\Site` is the
+  JSON-serialisable description both sides share; it defines the `wp-config.php` constants and the early hooks
+  (theme roots on `muplugins_loaded`, no mail, every HTTP request blocked).
+- `Internal\Loader` requires `wp-includes/plugin.php` before `wp-settings.php` (which loads it with `require_once`),
+  so early hooks and `Config::$beforeLoad` use plain `add_action()`. The test process also routes every `wp_die()`
+  handler to `Exception\WordPressDied`.
 - `Internal\Loader` includes `wp-settings.php` from inside a function (PHPUnit includes bootstraps from a method, so
   there is no global scope to use). It declares `$table_prefix` global (older WordPress reads it as a local) and
   copies variables WordPress files leave in the local scope to `$GLOBALS` afterwards.
 - `Internal\ErrorCollector` turns any PHP error/deprecation during install or load into `SetupFailed`: PHPUnit's
   error handler is only active inside tests, so they would otherwise pass silently.
 - `IsolatesWordPressState` snapshots before `setUp()` and restores after `tearDown()` via `Internal\StateSnapshot`:
-  cloned `WP_Hook`s, the globals from `isolatedGlobals()` (by value), and a database transaction that is rolled
-  back, followed by `wp_cache_flush()`.
+  cloned `WP_Hook`s, the globals from `isolatedGlobals()` (by value; `WP_Dependencies` objects cloned), and a
+  database transaction that is rolled back, followed by `wp_cache_flush()`. The temp directory is removed by a
+  shutdown function registered after WordPress's own.
 
 ## Tests
 

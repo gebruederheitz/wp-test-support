@@ -118,12 +118,13 @@ final readonly class Site
     }
 
     /**
-     * Hooks WordPress needs before its own code runs: registering the theme
-     * roots before the theme loads, and keeping mail inside the process.
+     * Hooks WordPress needs before its own code runs (the plugin API is
+     * loaded by then): registering the theme roots before the theme loads,
+     * and keeping mail and HTTP requests inside the process.
      */
     public function addEarlyHooks(): void
     {
-        HookPreloader::add(
+        add_action(
             'muplugins_loaded',
             function (): void {
                 foreach ($this->themeRoots() as $directory) {
@@ -134,6 +135,23 @@ final readonly class Site
             0,
         );
         // wp_install() mails the new admin; tests must not send mail either.
-        HookPreloader::add('pre_wp_mail', static fn(): bool => false, 0, 0);
+        add_filter('pre_wp_mail', '__return_false', 0, 0);
+        // wp_install() probes permalinks over HTTP, and the test site's host
+        // isn't blocked by WP_HTTP_BLOCK_EXTERNAL.
+        add_filter('pre_http_request', [self::class, 'blockHttpRequest'], 0, 3);
+    }
+
+    /**
+     * Fails every HTTP request WordPress makes.
+     */
+    public static function blockHttpRequest(
+        mixed $response,
+        mixed $args,
+        string $url,
+    ): \WP_Error {
+        return new \WP_Error(
+            'http_request_blocked',
+            sprintf('HTTP requests are blocked in tests: %s', $url),
+        );
     }
 }

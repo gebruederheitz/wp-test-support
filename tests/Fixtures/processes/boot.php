@@ -20,10 +20,14 @@ $config = match ($scenario) {
     'unknown-plugin' => new Config(plugins: ['nope/nope.php']),
     'deprecation-while-loading' => new Config(
         beforeLoad: static function (): void {
-            WordPress::addEarlyHook('init', static function (): void {
+            add_action('init', static function (): void {
                 trigger_error('Something old', E_USER_DEPRECATED);
             });
         },
+    ),
+    'exit-during-install' => new Config(
+        pluginDirectory: __DIR__ . '/../plugins',
+        plugins: ['exits-on-activation/exits-on-activation.php'],
     ),
     'no-core' => new Config(wordPressDirectory: __DIR__),
     'no-sqlite' => new Config(sqliteDirectory: __DIR__),

@@ -37,6 +37,10 @@ final class SetupFailureTest extends TestCase
             PHP_VERSION .
             ":\nDeprecated: Something old in",
         ];
+        yield 'exit during install' => [
+            'exit-during-install',
+            'failed with exit code 0',
+        ];
         yield 'no core' => ['no-core', 'is not a WordPress core directory'];
         yield 'no SQLite integration' => [
             'no-sqlite',

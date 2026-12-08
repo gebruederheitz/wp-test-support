@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Gebruederheitz\WpTestSupport\Internal;
 
+use WP_Dependencies;
 use WP_Hook;
 
 /**
@@ -41,7 +42,7 @@ final class StateSnapshot
 
         foreach ($globalNames as $name) {
             $globals[$name] = array_key_exists($name, $GLOBALS)
-                ? $GLOBALS[$name]
+                ? self::copy($GLOBALS[$name])
                 : self::MISSING;
         }
 
@@ -71,9 +72,19 @@ final class StateSnapshot
             if ($value === self::MISSING) {
                 unset($GLOBALS[$name]);
             } else {
-                $GLOBALS[$name] = $value;
+                $GLOBALS[$name] = self::copy($value);
             }
         }
+    }
+
+    /**
+     * Script and style registries are changed in place by every
+     * wp_register_*() and wp_enqueue_*() call, so they are copied; every
+     * other object is kept by identity.
+     */
+    private static function copy(mixed $value): mixed
+    {
+        return $value instanceof WP_Dependencies ? clone $value : $value;
     }
 
     private static function query(string $sql): void

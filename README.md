@@ -47,28 +47,32 @@ Every argument is optional:
 
 | Argument | Default | Purpose |
 |---|---|---|
-| `wordPressDirectory` | env `WP_TEST_SUPPORT_WORDPRESS_DIR`, else Composer's `johnpbloch/wordpress-core` (or `roots/wordpress-no-content`) | WordPress core to load. |
+| `wordPressDirectory` | env `WP_TEST_SUPPORT_WORDPRESS_DIR`, else Composer's `johnpbloch/wordpress-core` | WordPress core to load. |
 | `themeDirectories` | `[]` | Directories holding fixture themes, registered with `register_theme_directory()`. Core's bundled themes are always available, e.g. as parent themes. |
 | `theme` | the version's default theme | Theme (directory name) to activate. |
 | `pluginDirectory` | an empty directory | `WP_PLUGIN_DIR`, for fixture plugins. |
 | `plugins` | `[]` | Plugins to activate during the install, relative to `pluginDirectory` (`'demo/demo.php'`). Their activation hooks run. |
 | `admin` | `false` | Load WordPress as an admin request: `WP_ADMIN` is set and `wp-admin/includes/admin.php` is loaded. |
-| `beforeLoad` | – | Closure run before `wp-settings.php`. WordPress functions don't exist yet; use `WordPress::addEarlyHook()` to hook into the load. |
+| `beforeLoad` | – | Closure run before `wp-settings.php`. Only the plugin API is loaded: use `add_action()` / `add_filter()` to act on hooks that fire while WordPress loads. |
 | `afterLoad` | – | Closure run once WordPress is loaded (after `init` and `wp_loaded`). |
 | `sqliteDirectory` | env `WP_TEST_SUPPORT_SQLITE_DIR` | A copy of the SQLite integration plugin on disk, instead of the download. |
-| `cacheDirectory` | env `WP_TEST_SUPPORT_CACHE_DIR`, else `vendor/.cache/wp-test-support` | Where the downloaded SQLite integration is kept. |
+| `cacheDirectory` | `vendor/.cache/wp-test-support` | Where the downloaded SQLite integration is kept. |
 
-To act on a hook that fires while WordPress loads, register it before the load:
+To act on a hook that fires while WordPress loads, add it before the load:
 
 ```php
 new Config(
     beforeLoad: static function (): void {
-        WordPress::addEarlyHook('plugins_loaded', static function (): void {
+        add_action('plugins_loaded', static function (): void {
             MyLibrary::register();
         });
     },
 );
 ```
+
+The install (theme switch, plugin activation) runs in a separate process, so `beforeLoad` and `afterLoad` don't run
+there. Variables that fixture themes and plugins create at the top level of their files stay local to the loader;
+declare them `global` if WordPress code reads them as globals.
 
 ### Unit and integration suites
 
@@ -127,9 +131,10 @@ The package takes a snapshot before each test (before `setUp()`) and restores it
 - **Hooks:** every filter and action added or removed, and the counts behind `did_action()` and `doing_filter()`.
 - **The database:** each test runs in a transaction that is rolled back, and the object cache is flushed. Override
   `isolatesDatabase()` to return `false` for a test class that must commit.
-- **Globals:** the current user, the admin menu (`$menu`, `$submenu` and the globals around them), the theme and
-  template paths, shortcodes, the main query and `$post`, and `$_GET`, `$_POST`, `$_REQUEST` and `$_SERVER`. Extend
-  the list by overriding `isolatedGlobals()`:
+- **Globals:** the current user, the admin menu (`$menu`, `$submenu` and the globals around them), the Settings API
+  and meta boxes, registered and enqueued scripts and styles, the theme and template paths, shortcodes, the main
+  query and `$post`, and `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE` and `$_SERVER`. Extend the list by overriding
+  `isolatedGlobals()`:
 
   ```php
   protected static function isolatedGlobals(): array
@@ -139,8 +144,14 @@ The package takes a snapshot before each test (before `setUp()`) and restores it
   ```
 
 Globals are put back by value: a global that a test reassigns is restored, but changes made inside an object that a
-global holds are not. Not reset at all: constants, static variables and properties, defined functions and classes,
-and new globals a test creates.
+global holds are not (scripts and styles excepted, which are copied). Not reset:
+
+- constants, static variables and properties, defined functions and classes, and new globals a test creates;
+- state created in `setUpBeforeClass()`, which runs before the first snapshot;
+- the active theme: switching themes in a test isn't fully undone, because WordPress caches theme lookups in static
+  variables and constants. Use one theme per test run;
+- the database, when code under test runs its own `START TRANSACTION` or `COMMIT`: that ends the test's transaction.
+
 
 ### Strictness
 
@@ -149,7 +160,10 @@ Any PHP error, warning, notice or deprecation raised while WordPress installs or
 WordPress core or in your fixtures would go unnoticed. Inside tests, your PHPUnit configuration decides; with
 `WP_DEBUG` on, WordPress reports `_doing_it_wrong()` and deprecated calls as notices and deprecations.
 
-Mail is never sent, outgoing HTTP requests are blocked (`WP_HTTP_BLOCK_EXTERNAL`) and WP-Cron doesn't run.
+`wp_die()` throws `Gebruederheitz\WpTestSupport\Exception\WordPressDied` (with the message, `title`, `args` and
+the response code as exception code) instead of ending the PHPUnit process, so it can be asserted with
+`expectException()`. Mail is never sent, every HTTP request fails with a `WP_Error` (`http_request_blocked`), and
+WP-Cron doesn't run.
 
 ## SQLite integration
 

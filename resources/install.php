@@ -32,6 +32,7 @@ use Gebruederheitz\WpTestSupport\Internal\Site;
             'Installing WordPress',
             static fn() => Installer::install($site),
         );
+        echo Installer::SUCCESS . "\n";
     } catch (Throwable $e) {
         fwrite(STDERR, $e->getMessage() . "\n");
         exit(1);

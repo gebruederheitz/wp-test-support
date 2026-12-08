@@ -14,8 +14,7 @@ final readonly class Config
 {
     /**
      * @param ?string $wordPressDirectory WordPress core. Default: the environment variable
-     *     WP_TEST_SUPPORT_WORDPRESS_DIR, else where Composer installed johnpbloch/wordpress-core
-     *     (or roots/wordpress-no-content).
+     *     WP_TEST_SUPPORT_WORDPRESS_DIR, else where Composer installed johnpbloch/wordpress-core.
      * @param list<string> $themeDirectories Directories holding fixture themes, registered with
      *     register_theme_directory(). Core's bundled themes are always available.
      * @param ?string $theme The theme (stylesheet directory name) to activate. Default: the
@@ -27,15 +26,14 @@ final readonly class Config
      * @param bool $admin Load WordPress as an admin request: WP_ADMIN is true and
      *     wp-admin/includes/admin.php is loaded.
      * @param ?Closure(): void $beforeLoad Runs after the constants are defined and before
-     *     wp-settings.php; WordPress functions are not available yet. Use
-     *     WordPress::addEarlyHook() here to hook into the load.
+     *     wp-settings.php. Only the plugin API is loaded: add_action() and add_filter() work,
+     *     to act on hooks that fire while WordPress loads.
      * @param ?Closure(): void $afterLoad Runs once WordPress (and the admin includes) are loaded.
      * @param ?string $sqliteDirectory An extracted copy of the SQLite integration plugin to use
      *     instead of downloading the pinned release. Default: the environment variable
      *     WP_TEST_SUPPORT_SQLITE_DIR.
      * @param ?string $cacheDirectory Where the downloaded SQLite integration is kept. Default:
-     *     the environment variable WP_TEST_SUPPORT_CACHE_DIR, else .cache/wp-test-support in
-     *     Composer's vendor directory.
+     *     .cache/wp-test-support in Composer's vendor directory.
      */
     public function __construct(
         public ?string $wordPressDirectory = null,

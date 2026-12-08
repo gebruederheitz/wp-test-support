@@ -14,6 +14,9 @@ use Gebruederheitz\WpTestSupport\Exception\SetupFailed;
  */
 final class Installer
 {
+    /** Printed by the install subprocess on success, and nothing else. */
+    public const string SUCCESS = 'wp-test-support: installed';
+
     public const string ADMIN_LOGIN = 'admin';
     public const string ADMIN_EMAIL = 'admin@example.test';
 
