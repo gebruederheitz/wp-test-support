@@ -29,6 +29,25 @@ $config = match ($scenario) {
         pluginDirectory: __DIR__ . '/../plugins',
         plugins: ['exits-on-activation/exits-on-activation.php'],
     ),
+    'exception-on-init' => new Config(
+        beforeLoad: static function (): void {
+            add_action('init', static function (): void {
+                throw new LogicException('Fixture broke on init');
+            });
+        },
+    ),
+    'wp-die-on-init' => new Config(
+        beforeLoad: static function (): void {
+            add_action('init', static function (): void {
+                wp_die('Died on init');
+            });
+        },
+    ),
+    'exception-after-load' => new Config(
+        afterLoad: static function (): void {
+            throw new LogicException('afterLoad broke');
+        },
+    ),
     'no-core' => new Config(wordPressDirectory: __DIR__),
     'no-sqlite' => new Config(sqliteDirectory: __DIR__),
     default => exit("Unknown scenario\n"),

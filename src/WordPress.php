@@ -15,6 +15,7 @@ use Gebruederheitz\WpTestSupport\Internal\Loader;
 use Gebruederheitz\WpTestSupport\Internal\Site;
 use Gebruederheitz\WpTestSupport\Sqlite\SqliteIntegration;
 use ReflectionClass;
+use Throwable;
 
 /**
  * The tests' WordPress: configured once in tests/bootstrap.php, loaded on
@@ -42,8 +43,9 @@ final class WordPress
 
     /**
      * Installs WordPress into a fresh SQLite database and loads it, unless
-     * that has happened already. A failure is remembered and thrown again on
-     * every later call.
+     * that has happened already. Any failure is final for the process (half
+     * loaded WordPress can't be loaded again): it is thrown as SetupFailed and
+     * thrown again on every later call.
      *
      * @throws SetupFailed
      */
@@ -68,9 +70,16 @@ final class WordPress
             );
             self::$loaded = true;
         } catch (SetupFailed $e) {
-            self::$failure = $e;
-
-            throw $e;
+            throw (self::$failure = $e);
+        } catch (Throwable $e) {
+            throw (self::$failure = new SetupFailed(
+                sprintf(
+                    'Loading WordPress failed: %s: %s',
+                    $e::class,
+                    $e->getMessage(),
+                ),
+                previous: $e,
+            ));
         }
     }
 

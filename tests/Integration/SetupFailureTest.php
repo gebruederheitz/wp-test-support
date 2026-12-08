@@ -41,6 +41,18 @@ final class SetupFailureTest extends TestCase
             'exit-during-install',
             'failed with exit code 0',
         ];
+        yield 'exception on init' => [
+            'exception-on-init',
+            'Loading WordPress failed: LogicException: Fixture broke on init',
+        ];
+        yield 'wp_die() on init' => [
+            'wp-die-on-init',
+            'Loading WordPress failed: Gebruederheitz\\WpTestSupport\\Exception\\WordPressDied: Died on init',
+        ];
+        yield 'exception after loading' => [
+            'exception-after-load',
+            'Loading WordPress failed: LogicException: afterLoad broke',
+        ];
         yield 'no core' => ['no-core', 'is not a WordPress core directory'];
         yield 'no SQLite integration' => [
             'no-sqlite',
