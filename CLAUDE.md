@@ -34,7 +34,7 @@ task test       # php -l, then the unit suite, then the integration suite (separ
 task lint       # prettier check on src/, resources/, tests/ + phpstan
 task prettier   # prettier --write on the same paths
 task release    # lint, then release-it (see Releases)
-vendor/bin/phpunit --testsuite integration --filter IsolationTest
+vendor/bin/phpunit --testsuite integration --filter BlockTest
 WP_TEST_SUPPORT_WORDPRESS_DIR=/path/to/other/core vendor/bin/phpunit --testsuite integration  # another WordPress
 ```
 
@@ -70,13 +70,16 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
   copies variables WordPress files leave in the local scope to `$GLOBALS` afterwards.
 - `Internal\ErrorCollector` turns any PHP error/deprecation during install or load into `SetupFailed`: PHPUnit's
   error handler is only active inside tests, so they would otherwise pass silently.
-- `IsolatesWordPressState` snapshots before `setUp()` and restores after `tearDown()` via `Internal\StateSnapshot`:
-  cloned `WP_Hook`s; every global by value, with globals added during the test unset (superglobals excepted) and
-  `WP_Dependencies` (with each `_WP_Dependency`) and `WP_Rewrite` cloned; `$wp_rest_server` dropped at the start of
-  each test; `WP_Roles::for_site()` after the restore; the block registries via `Internal\BlockRegistrySnapshot`;
-  and a database transaction that is rolled back, followed by `wp_cache_flush()`. Hooks and globals are restored
-  even if the rollback fails. The temp directory is removed by a shutdown function registered from a shutdown
-  function (so it runs after WordPress's own); directories a day old are swept on boot.
+- `IsolatesWordPressState` snapshots before `setUp()` and restores after `tearDown()` via `Internal\StateSnapshot`
+  (an un-restored snapshot is restored before the next is taken): cloned `WP_Hook`s; every global by value, with
+  globals added during the test unset (superglobals and a few `require_once`-created core globals excepted); the
+  objects WordPress changes in place restored in place through `Internal\ObjectState` (bound closures reading and
+  writing all properties); post type and taxonomy objects copied; core singleton registries restored wholesale
+  (ones created during the test dropped); `$wp_rest_server` dropped at the start of each test; and a database
+  transaction with a sentinel row that must not survive the rollback. Restore order: hooks, globals, objects, then
+  the rollback through the snapshot's `$wpdb`, cache flushes, singletons; every step runs, the first failure is
+  rethrown. The temp directory is removed by a shutdown function registered from a shutdown function (so it runs
+  after WordPress's own); directories a day old are swept on boot.
 
 ## Tests
 
@@ -88,6 +91,10 @@ warnings and risky tests fail).
 - `tests/Integration/`: boots WordPress through the package itself with the fixtures in `tests/Fixtures/` (a classic
   theme, a plugin with an activation hook and an admin page). `SetupFailureTest` runs broken configurations in
   subprocesses (`tests/Fixtures/processes/boot.php`), since WordPress loads only once per process.
+  `tests/Integration/Isolation/` pairs a test that changes state with a `#[Depends]` test that must not see it;
+  every restore mechanism has such a pair (check by disabling the mechanism: its pair must fail). Tests that take
+  snapshots of their own (`SnapshotTest`) set up their state in `setUpBeforeClass()`, because taking a snapshot
+  first restores the one the test case took.
 
 ## Releases and commits
 

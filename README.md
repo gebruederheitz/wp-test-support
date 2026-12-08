@@ -132,35 +132,43 @@ instead.
 ### What is reset after each test
 
 The package takes a snapshot before each test (before `setUp()`) and restores it after the test (after
-`tearDown()`):
+`tearDown()`, or before the next test if a `tearDown()` threw):
 
 - **Hooks:** every filter and action added or removed, and the counts behind `did_action()` and `doing_filter()`.
-- **The database:** each test runs in a transaction that is rolled back, and the object cache is flushed. Override
-  `isolatesDatabase()` to return `false` for a test class that must commit.
+- **The database:** each test runs in a transaction that is rolled back, and the object cache and the theme.json
+  and style engine caches are flushed. If the code under test commits the transaction (its own `START TRANSACTION`
+  or `COMMIT`), the test fails, because its writes would stay for the tests after it. Override `isolatesDatabase()`
+  to return `false` for a test class that must commit, and clean up in it yourself.
 - **Globals:** every global is put back to its value before the test, and globals the test created are removed
   (superglobals stay). That covers the current user, admin menus, post types, taxonomies, meta, sidebars, menus,
   image sizes, theme features, shortcodes, the Settings API, `$_GET`, `$_POST` and the rest of the request.
-- **Objects WordPress changes in place:** registered and enqueued scripts and styles (inline scripts and localised
-  data included) and rewrite rules are copied; roles are reloaded from the rolled-back database.
+- **Objects WordPress changes in place,** restored in place (the same objects, with their earlier properties):
+  scripts and styles (inline scripts and localised data included), script modules, roles, rewrite rules, `$wp`
+  (query vars), the main query, interactivity, widgets, embeds, the locale, the text domain registry; post type and
+  taxonomy objects; `$wpdb`'s error display settings.
+- **Registries kept in singletons:** block types, block styles, patterns, pattern categories, block bindings,
+  block templates, block supports, font collections, icons and abilities, whether a test added, removed or replaced
+  entries.
 - **REST:** each test starts without a REST server, so the first `rest_get_server()` or `rest_do_request()` in a
   test fires `rest_api_init` and registers that test's routes.
-- **Block registries:** block types, block styles, patterns, pattern categories and block binding sources
-  registered in a test are unregistered; block types it unregistered or replaced are registered again.
 - **Mail:** `WordPress::sentMail()` lists the mail of the current test only.
 
 Every other object a global holds keeps its identity: a global that a test reassigns is restored, but changes made
 inside the object are not. Not reset:
 
 - constants, static variables and properties, and defined functions and classes;
-- singletons. One that adds hooks in its constructor loses them after the first test, while the instance lives on.
-  Reset it in `tearDown()` (`resetInstance()` with `gebruederheitz/simple-singleton` 2.x), so the next test builds a
-  new one;
-- block styles and patterns a test unregistered or changed (new ones are removed);
-- state created in `setUpBeforeClass()`, which runs before the first snapshot;
+- changes inside objects held by the registries above (e.g. a property of a registered `WP_Block_Type`), oEmbed
+  providers, the screen and its help tabs, capabilities added to a user object, and counters such as
+  `wp_unique_id()`;
+- singletons of your own. One that adds hooks in its constructor loses them after the first test, while the
+  instance lives on. Reset it in `tearDown()` (`resetInstance()` with `gebruederheitz/simple-singleton` 2.x), so
+  the next test builds a new one;
+- globals set by a file a test loads with `require_once`: they are removed after that test, and the file isn't
+  loaded again. Load such files in `Config::$afterLoad` (a few core files that do this are handled);
+- state created in `setUpBeforeClass()`, which runs before the first snapshot and becomes part of it for that class
+  and every class after it;
 - the active theme: switching themes in a test isn't fully undone, because WordPress caches theme lookups in static
-  variables and constants. Use one theme per test run;
-- the database, when code under test runs its own `START TRANSACTION` or `COMMIT`: that ends the test's transaction.
-
+  variables and constants. Use one theme per test run.
 
 ### Strictness
 
