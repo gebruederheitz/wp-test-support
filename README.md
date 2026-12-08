@@ -10,7 +10,7 @@ the test process and puts WordPress state back after every test. A run with a ha
 
 - PHP and PHPUnit as required in [`composer.json`](composer.json), with the `pdo_sqlite`, `zip` and `openssl`
   extensions, and `allow_url_fopen` on for the download.
-- WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 6.4
+- WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 7.1
   is the oldest version supported (see [WordPress versions](#wordpress-versions)).
 - Network access on the first run, to download the SQLite integration (see [SQLite integration](#sqlite-integration)).
 
@@ -187,7 +187,7 @@ Actions matrix:
 strategy:
   matrix:
     php: ['8.3', '8.4']
-    wordpress: ['locked', '6.4']
+    wordpress: ['locked', '7.1']
 steps:
   # ... checkout, PHP, Composer cache
   - name: Use WordPress ${{ matrix.wordpress }}
@@ -200,10 +200,11 @@ This repository's own workflow, [`.github/workflows/test.yml`](.github/workflows
 
 ## WordPress versions
 
-The package is tested against the WordPress version in `composer.lock` and against WordPress 6.4, the declared
-minimum, on every PHP line in the CI matrix. WordPress itself raises deprecations while loading on PHP lines newer
-than it supports, and the strict setup turns them into failures: WordPress 6.4 and 6.5 load cleanly on PHP 8.3 but
-not on PHP 8.4, WordPress 6.6 and later on both.
+The package is tested against the WordPress version in `composer.lock` and against the minimum, WordPress 7.1, on
+every PHP line in the CI matrix. The minimum is the lowest WordPress minor that loads without errors, warnings,
+notices or deprecations on all of those PHP lines. Older versions raise deprecations from WordPress core itself on
+newer PHP lines: up to 6.5 on PHP 8.4 and later, up to 7.0 on PHP 8.6. When the PHP matrix grows, the minimum
+moves up one minor version at a time until it passes again.
 
 ## License
 
