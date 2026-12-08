@@ -8,7 +8,8 @@ the test process and puts WordPress state back after every test. A run with a ha
 
 ## Requirements
 
-- PHP and PHPUnit as required in [`composer.json`](composer.json), with the `pdo_sqlite` and `zip` extensions.
+- PHP and PHPUnit as required in [`composer.json`](composer.json), with the `pdo_sqlite`, `zip` and `openssl`
+  extensions, and `allow_url_fopen` on for the download.
 - WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 6.4
   is the oldest version supported (see [WordPress versions](#wordpress-versions)).
 - Network access on the first run, to download the SQLite integration (see [SQLite integration](#sqlite-integration)).
@@ -52,7 +53,7 @@ Every argument is optional:
 | `theme` | the version's default theme | Theme (directory name) to activate. |
 | `pluginDirectory` | an empty directory | `WP_PLUGIN_DIR`, for fixture plugins. |
 | `plugins` | `[]` | Plugins to activate during the install, relative to `pluginDirectory` (`'demo/demo.php'`). Their activation hooks run. |
-| `admin` | `false` | Load WordPress as an admin request: `WP_ADMIN` is set and `wp-admin/includes/admin.php` is loaded. |
+| `admin` | `false` | Load WordPress as an admin request: `WP_ADMIN` is set and `wp-admin/includes/admin.php` is loaded. WordPress's own admin menu (`wp-admin/menu.php`) is not built and no screen is set: fire `admin_menu` in the test. |
 | `beforeLoad` | – | Closure run before `wp-settings.php`. Only the plugin API is loaded: use `add_action()` / `add_filter()` to act on hooks that fire while WordPress loads. |
 | `afterLoad` | – | Closure run once WordPress is loaded (after `init` and `wp_loaded`). |
 | `sqliteDirectory` | env `WP_TEST_SUPPORT_SQLITE_DIR` | A copy of the SQLite integration plugin on disk, instead of the download. |

@@ -17,9 +17,7 @@ add_action('admin_menu', static function (): void {
         'manage_options',
         'wpts-fixture',
         static function (): void {
-            echo '<div class="wrap"><h1>' .
-                esc_html(get_admin_page_title()) .
-                '</h1></div>';
+            echo '<div class="wrap"><h1>Fixture Page</h1></div>';
         },
     );
 });

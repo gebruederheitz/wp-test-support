@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3c9760d17f15c47bc4d623464c459f13",
+    "content-hash": "a822471a752a16ecefc5be85b779e71a",
     "packages": [
         {
             "name": "myclabs/deep-copy",
@@ -1963,6 +1963,7 @@
     "prefer-lowest": false,
     "platform": {
         "php": ">=8.3",
+        "ext-openssl": "*",
         "ext-pdo_sqlite": "*",
         "ext-zip": "*",
         "composer-runtime-api": "^2.2"
