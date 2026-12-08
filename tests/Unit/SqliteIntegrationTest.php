@@ -94,6 +94,30 @@ final class SqliteIntegrationTest extends TestCase
         $this->assertSame(1, $downloads);
     }
 
+    public function testRemovesReleasesPinnedEarlier(): void
+    {
+        mkdir(
+            $this->cache . '/sqlite-database-integration-1.0.0/wp-includes',
+            0777,
+            true,
+        );
+        $archive = self::archive();
+
+        (new SqliteIntegration(
+            $this->cache,
+            '9.9.9',
+            hash('sha256', $archive),
+            static fn(): string => $archive,
+        ))->directory();
+
+        $this->assertSame(
+            ['sqlite-database-integration-9.9.9'],
+            array_values(
+                array_diff((array) scandir($this->cache), ['.', '..']),
+            ),
+        );
+    }
+
     public function testRejectsAnArchiveWithTheWrongChecksumAndCachesNothing(): void
     {
         $integration = new SqliteIntegration(

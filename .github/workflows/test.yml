@@ -53,10 +53,17 @@ jobs:
       - name: Set up go-task
         uses: go-task/setup-task@v2
 
-      # Caches vendor/, and with it the SQLite integration downloaded into
-      # vendor/.cache/wp-test-support.
       - name: Composer Cache
         uses: gebruederheitz/actions/composer-cache@v1
+
+      # The SQLite integration the tests download, keyed on the file that
+      # pins its version and checksum. A cache of its own: the vendor cache
+      # above is saved by whichever job finishes first, lint included.
+      - name: SQLite integration cache
+        uses: actions/cache@v6
+        with:
+          path: vendor/.cache/wp-test-support
+          key: wp-test-support-sqlite-${{ hashFiles('src/Sqlite/SqliteIntegration.php') }}
 
       - name: Use WordPress ${{ matrix.wordpress }}
         if: matrix.wordpress != 'locked'

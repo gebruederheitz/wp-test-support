@@ -163,7 +163,8 @@ final readonly class SqliteIntegration
     }
 
     public const string OFFLINE_HINT =
-        'To use a copy of the plugin that is already on disk, point the environment variable ' .
+        'PHP downloads without HTTPS_PROXY. To use a copy of the plugin that is already on disk ' .
+        '(offline, or behind a proxy), point the environment variable ' .
         'WP_TEST_SUPPORT_SQLITE_DIR or Config::$sqliteDirectory at its directory.';
 
     /**
@@ -231,6 +232,19 @@ final readonly class SqliteIntegration
         } finally {
             @unlink($zipFile);
             Filesystem::remove($work);
+        }
+
+        // Releases pinned by earlier versions of this package.
+        foreach (
+            (array) glob(
+                $this->cacheDirectory . '/sqlite-database-integration-*',
+                GLOB_ONLYDIR,
+            )
+            as $old
+        ) {
+            if (is_string($old) && $old !== $target) {
+                Filesystem::remove($old);
+            }
         }
     }
 

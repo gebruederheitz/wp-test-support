@@ -170,11 +170,12 @@ WP-Cron doesn't run.
 
 WordPress runs on the official [SQLite integration](https://github.com/WordPress/sqlite-database-integration). The
 package pins one release (`VERSION` and `SHA256` in [`src/Sqlite/SqliteIntegration.php`](src/Sqlite/SqliteIntegration.php)),
-downloads it from GitHub on the first run, checks its SHA-256 checksum and keeps it in the cache directory. Inside
-`vendor/`, the cache is part of whatever already caches `vendor/` in CI, and it is refreshed when the package is
-updated.
+downloads it from GitHub on the first run, checks its SHA-256 checksum and keeps it in the cache directory
+(`vendor/.cache/wp-test-support`). When an update of this package pins another release, the next run downloads it
+and removes the older ones. In CI, cache that directory in a step of its own (see [CI](#ci)).
 
-To work offline or use another copy, point `Config::$sqliteDirectory` or `WP_TEST_SUPPORT_SQLITE_DIR` at an
+The download uses PHP's own HTTP client, which ignores `HTTPS_PROXY`. To work offline, behind a proxy, or with
+another copy, point `Config::$sqliteDirectory` or `WP_TEST_SUPPORT_SQLITE_DIR` at an
 extracted plugin directory (the one holding `db.copy` and `wp-includes/sqlite/db.php`). The `db.php` drop-in
 WordPress needs is generated from the plugin's own `db.copy` template in a temporary `wp-content` directory on every run.
 
@@ -189,12 +190,20 @@ strategy:
     php: ['8.3', '8.4']
     wordpress: ['locked', '7.1']
 steps:
-  # ... checkout, PHP, Composer cache
+  # ... checkout, PHP, Composer cache, composer install
   - name: Use WordPress ${{ matrix.wordpress }}
     if: matrix.wordpress != 'locked'
     run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
+  # The SQLite integration, keyed on the file that pins its version.
+  - uses: actions/cache@v6
+    with:
+      path: vendor/.cache/wp-test-support
+      key: wp-test-support-sqlite-${{ hashFiles('vendor/gebruederheitz/wp-test-support/src/Sqlite/SqliteIntegration.php') }}
   - run: vendor/bin/phpunit --testsuite integration
 ```
+
+A cache of `vendor/` alone isn't enough: it is saved once per `composer.lock`, possibly by a job that never ran the
+integration tests and so holds no download.
 
 This repository's own workflow, [`.github/workflows/test.yml`](.github/workflows/test.yml), is a complete example.
 
