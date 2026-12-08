@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Gebruederheitz\WpTestSupport\Tests\Integration;
+namespace Gebruederheitz\WpTestSupport\Tests\Integration\Isolation;
 
 use Gebruederheitz\WpTestSupport\TestCase;
 use PHPUnit\Framework\Attributes\Depends;
@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\Depends;
  * The first test changes WordPress state; the second one, which runs after
  * it, sees none of the changes.
  */
-final class IsolationTest extends TestCase
+final class BasicStateTest extends TestCase
 {
     private const string PAGE = 'wpts-isolation';
 
@@ -41,6 +41,7 @@ final class IsolationTest extends TestCase
 
         $_GET['page'] = self::PAGE;
         register_theme_directory(__DIR__);
+        $GLOBALS['wpts_new_global'] = 'leaked';
 
         $this->assertTrue(apply_filters('wpts_isolation', false));
         $this->assertSame(1, did_action('wpts_isolation_action'));
@@ -68,6 +69,7 @@ final class IsolationTest extends TestCase
 
         $this->assertArrayNotHasKey('page', $_GET);
         $this->assertNotContains(__DIR__, $GLOBALS['wp_theme_directories']);
+        $this->assertArrayNotHasKey('wpts_new_global', $GLOBALS);
     }
 
     public function testKeepsWhatWasThereBefore(): void
