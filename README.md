@@ -15,7 +15,7 @@ the test process and puts WordPress state back after every test. A run with a ha
 - Hand-made stand-ins for WordPress functions (e.g. `add_action()` defined in a unit-test bootstrap) must not be
   loaded in the process that runs the integration tests. If they are, the setup fails and says where they are
   defined.
-- WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 7.1
+- WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 6.4
   is the oldest version supported (see [WordPress versions](#wordpress-versions)).
 - Network access on the first run, to download the SQLite integration (see [SQLite integration](#sqlite-integration)).
 
@@ -96,6 +96,13 @@ loaded, it stays loaded for the rest of the process.
             <directory>tests/Integration</directory>
         </testsuite>
     </testsuites>
+    <source ignoreIndirectDeprecations="true">
+        <include>
+            <directory>src</directory>
+            <directory>templates</directory>
+            <directory>tests</directory>
+        </include>
+    </source>
 </phpunit>
 ```
 
@@ -104,6 +111,37 @@ vendor/bin/phpunit --testsuite unit && vendor/bin/phpunit --testsuite integratio
 ```
 
 The unit suite never loads WordPress, because only the integration tests extend this package's `TestCase`.
+
+### Deprecations
+
+With `ignoreIndirectDeprecations`, only the deprecations you can act on fail the run: ones raised in your code, and
+ones third-party code raises when your code calls it directly (deprecated API that calls `trigger_error()` itself).
+Ones that WordPress core or other third-party code raises from its own code are ignored, e.g. an older WordPress on a
+newer PHP line.
+
+PHPUnit counts all code outside `<source>` as third-party. List every directory and file of your own code there, not
+just `src`: a theme's `templates/`, a plugin's main file or `includes/`, and `tests` for the helpers tests share.
+Deprecations raised in code left out pass inside tests.
+
+Calls to deprecated WordPress API aren't reported at runtime: WordPress raises those notices from its own
+`_deprecated_function()` and its siblings, so they count as raised by third-party code. Leave them to static
+analysis with [`phpstan/phpstan-deprecation-rules`](https://github.com/phpstan/phpstan-deprecation-rules) and the
+WordPress stubs, which [`szepeviktor/phpstan-wordpress`](https://github.com/szepeviktor/phpstan-wordpress) brings.
+The rules flag calls to deprecated functions, classes and methods from the stubs' `@deprecated` tags, but not
+deprecated hooks, nor deprecated arguments (except where the stubs' parameter types already rule them out). PHPStan's
+paths must cover your templates too:
+
+```neon
+# phpstan.neon
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon
+parameters:
+    paths:
+        - src/
+        - templates/
+        - tests/
+```
 
 ## Writing an integration test
 
@@ -178,13 +216,16 @@ inside the object are not. Not reset:
 Any PHP error, warning, notice or deprecation raised while WordPress installs or loads fails the setup with a
 `SetupFailed` exception that lists them, and so does any exception or `wp_die()` while it loads. Such a failure is
 final: every later test class in the run fails with the same exception. PHPUnit itself only watches the tests, so
-without this a deprecation in WordPress core or in your fixtures would go unnoticed. Inside tests, your PHPUnit
-configuration decides; with `WP_DEBUG` on, WordPress reports `_doing_it_wrong()` and deprecated calls as notices
-and deprecations.
+without this a deprecation in your fixtures would go unnoticed. As in the PHPUnit configuration above, deprecations
+that WordPress core, the SQLite integration or Composer packages raise from their own code are ignored; here, all
+other code counts as yours. Inside tests, your PHPUnit configuration decides; with `WP_DEBUG` on, WordPress reports
+`_doing_it_wrong()` as a notice, and calls to deprecated WordPress API as deprecations that count as its own (see
+[Deprecations](#deprecations)).
 
-PHPUnit doesn't watch your own `setUpBeforeClass()` either: errors raised there pass unnoticed, so keep WordPress
-calls in `setUp()` or the tests. Data providers run before any test, before WordPress is loaded, so they can't call
-WordPress functions.
+PHPUnit doesn't watch your own `setUpBeforeClass()` either: errors raised there don't fail the run, and PHP prints
+them to the output (deprecations an older WordPress raises from its own code on a newer PHP line included), so keep
+WordPress calls in `setUp()` or the tests. Data providers run before any test, before WordPress is loaded, so they
+can't call WordPress functions.
 
 `wp_die()` throws `Gebruederheitz\WpTestSupport\Exception\WordPressDied` (with the message, `title`, `args` and
 the response code as exception code) instead of ending the PHPUnit process, so it can be asserted with
@@ -214,7 +255,7 @@ Actions matrix:
 strategy:
   matrix:
     php: ['8.3', '8.4']
-    wordpress: ['locked', '7.1']
+    wordpress: ['locked', '6.4']
 steps:
   # ... checkout, PHP, Composer cache, composer install
   - name: Use WordPress ${{ matrix.wordpress }}
@@ -235,14 +276,13 @@ This repository's own workflow, [`.github/workflows/test.yml`](.github/workflows
 
 ## WordPress versions
 
-The package is tested against the WordPress version in `composer.lock` and against the minimum, WordPress 7.1, on
-every PHP line in the CI matrix. The minimum is the lowest WordPress minor that loads without errors, warnings,
-notices or deprecations on all of those PHP lines. Older versions raise deprecations from WordPress core itself on
-newer PHP lines: up to 6.5 on PHP 8.4 and later, up to 7.0 on PHP 8.6. When the PHP matrix grows, the minimum
-moves up one minor version at a time until it passes again.
+The package is tested against the WordPress version in `composer.lock` and against the minimum, WordPress 6.4, on
+every PHP line in the CI matrix. 6.4 is also the oldest version the SQLite integration supports. Older WordPress
+versions raise PHP deprecations from their own code on newer PHP lines (up to 6.5 on PHP 8.4 and later, up to 7.0
+on PHP 8.6); the setup and the recommended PHPUnit configuration ignore them.
 
 ## License
 
-This package is released under [the Unlicense](LICENSE). It bundles neither WordPress nor the SQLite integration
+This package is released under [the MIT License](LICENSE). It bundles neither WordPress nor the SQLite integration
 plugin: both are licensed GPL-2.0-or-later and are installed from upstream (WordPress through Composer, the plugin as
 its release download). Running the tests loads them, together with this package and your code, in one PHP process.

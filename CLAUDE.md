@@ -14,14 +14,13 @@ version pin). Everything in `src/Internal/` is `@internal` and may change in any
 
 ## Licence constraint
 
-The package is Unlicense. **Never commit WordPress core files, files of the SQLite integration plugin (including its
+The package is MIT. **Never commit WordPress core files, files of the SQLite integration plugin (including its
 `db.copy` drop-in template), or code from wordpress-develop's test framework (`wp-phpunit`)**, copied or modified:
-they are GPL. The `db.php` drop-in is generated at runtime from the installed plugin's `db.copy`
-(`SqliteIntegration::writeDropIn()`, into the temp `wp-content`), and the per-test isolation is written against
+they are GPL, and GPL code can't be relicensed as MIT. The `db.php` drop-in is generated at runtime from the installed
+plugin's `db.copy` (`SqliteIntegration::writeDropIn()`, into the temp `wp-content`), and the per-test isolation is written against
 WordPress's public API without the upstream test framework as a source. Use the plugin's built release (the GitHub
 release zip), not its source tree, where `wp-includes/database` is a symlink into another package. Composite actions
-are our own YAML; don't paste upstream scripts (e.g. `wp-setup.sh`) into them. Whether the licence changes to
-GPL-2.0-or-later is the maintainer's decision.
+are our own YAML; don't paste upstream scripts (e.g. `wp-setup.sh`) into them.
 
 ## Commands
 
@@ -69,7 +68,16 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
   there is no global scope to use). It declares `$table_prefix` global (older WordPress reads it as a local) and
   copies variables WordPress files leave in the local scope to `$GLOBALS` afterwards.
 - `Internal\ErrorCollector` turns any PHP error/deprecation during install or load into `SetupFailed`: PHPUnit's
-  error handler is only active inside tests, so they would otherwise pass silently.
+  error handler is only active inside tests, so they would otherwise pass silently. Like `ignoreIndirectDeprecations`,
+  it ignores deprecations raised in third-party code (`Site::thirdPartyPaths()`: core, the SQLite integration and its
+  generated `db.php`, Composer's vendor directory): for `trigger_error()`, both the file calling it and the file
+  calling that function must be there; for `#[\Deprecated]` (no `trigger_error()` frame), the call site.
+- Deprecations (decision on epic #1): `phpunit.xml.dist` ignores indirect deprecations, with `src` and `tests` as
+  `<source>`. Calls to deprecated WordPress API count as indirect at runtime (WordPress raises them from its own
+  `_deprecated_*()` functions) and are left to PHPStan's deprecation rules (`.phpstan.neon`). The PHPUnit
+  constraint's floor is the first release whose classification passes `DeprecationReportingTest` (earlier 12.5
+  releases count PHP deprecations in third-party code called from ours as direct); a CI row runs the lowest
+  allowed PHPUnit.
 - `IsolatesWordPressState` snapshots before `setUp()` and restores after `tearDown()` via `Internal\StateSnapshot`
   (an un-restored snapshot is restored before the next is taken): cloned `WP_Hook`s; every global by value, with
   globals added during the test unset (superglobals and a few `require_once`-created core globals excepted); the
@@ -84,13 +92,15 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
 ## Tests
 
 `phpunit.xml.dist` has two suites with the strict settings used across the libraries (deprecations, notices,
-warnings and risky tests fail).
+warnings and risky tests fail; deprecations only when first-party, see Architecture).
 
 - `tests/Unit/`: logic that runs without WordPress (locator, SQLite download/verify/extract with an injected
-  downloader).
+  downloader, which deprecations `ErrorCollector` ignores).
 - `tests/Integration/`: boots WordPress through the package itself with the fixtures in `tests/Fixtures/` (a classic
   theme, a plugin with an activation hook and an admin page). `SetupFailureTest` runs broken configurations in
   subprocesses (`tests/Fixtures/processes/boot.php`), since WordPress loads only once per process.
+  `DeprecationReportingTest` runs the fixture suite `tests/Fixtures/deprecations/` (no WordPress) with
+  `phpunit.xml.dist` in a subprocess and pins which deprecations are reported and which are ignored.
   `tests/Integration/Isolation/` pairs a test that changes state with a `#[Depends]` test that must not see it;
   every restore mechanism has such a pair (check by disabling the mechanism: its pair must fail). Tests that take
   snapshots of their own (`SnapshotTest`) set up their state in `setUpBeforeClass()`, because taking a snapshot

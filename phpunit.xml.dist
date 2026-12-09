@@ -24,11 +24,16 @@
             <directory>tests/Integration</directory>
         </testsuite>
     </testsuites>
-    <!-- Deprecations count as first-party (and fail the run) when triggered
-         from these paths. -->
-    <source>
+    <!-- Only deprecations we can act on fail the run: ones raised in our own
+         code (src, tests), and ones raised in third-party code when our code
+         calls it directly (deprecated API). Ones third-party code raises from
+         its own code, such as WordPress core on a newer PHP line, are
+         ignored. Calls to deprecated WordPress API are left to PHPStan's
+         deprecation rules (.phpstan.neon). -->
+    <source ignoreIndirectDeprecations="true">
         <include>
             <directory>src</directory>
+            <directory>tests</directory>
         </include>
     </source>
 </phpunit>

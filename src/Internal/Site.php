@@ -32,6 +32,7 @@ final readonly class Site
         public array $plugins,
         public bool $admin,
         public string $autoloader,
+        public string $sqliteDirectory,
     ) {}
 
     public function toJson(): string
@@ -47,10 +48,28 @@ final readonly class Site
      */
     public static function fromJson(string $json): self
     {
-        /** @var array{coreDirectory: string, contentDirectory: string, databasePath: string, pluginDirectory: string, themeDirectories: list<string>, theme: ?string, plugins: list<string>, admin: bool, autoloader: string} $data */
+        /** @var array{coreDirectory: string, contentDirectory: string, databasePath: string, pluginDirectory: string, themeDirectories: list<string>, theme: ?string, plugins: list<string>, admin: bool, autoloader: string, sqliteDirectory: string} $data */
         $data = json_decode($json, true, 4, JSON_THROW_ON_ERROR);
 
         return new self(...$data);
+    }
+
+    /**
+     * Where third-party code lives: WordPress core, the SQLite integration,
+     * its db.php drop-in (generated from the plugin's template) and the
+     * Composer packages. Deprecations raised there from code there are not
+     * ours to fix.
+     *
+     * @return list<string> directories, and the drop-in file
+     */
+    public function thirdPartyPaths(): array
+    {
+        return [
+            $this->coreDirectory,
+            $this->sqliteDirectory,
+            $this->contentDirectory . '/db.php',
+            dirname($this->autoloader),
+        ];
     }
 
     /**

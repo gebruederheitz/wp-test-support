@@ -18,7 +18,7 @@ jobs:
   # and against the minimum WordPress version this package supports.
   # Prebuilt PHP from setup-php, so no PHP is compiled here.
   test:
-    name: Test (PHP ${{ matrix.php }}, WordPress ${{ matrix.wordpress }}${{ matrix.canary && ', canary' || '' }})
+    name: Test (PHP ${{ matrix.php }}, WordPress ${{ matrix.wordpress }}${{ matrix.phpunit == 'lowest' && ', lowest PHPUnit' || '' }}${{ matrix.canary && ', canary' || '' }})
     runs-on: ubuntu-latest
     # A canary may fail without failing the workflow.
     continue-on-error: ${{ matrix.canary }}
@@ -30,14 +30,22 @@ jobs:
         # changing require.php and config.platform.php in composer.json as well.
         php: ['8.3', '8.4', '8.5', '8.6']
         # "locked": the version in composer.lock (Dependabot bumps it). The
-        # other entry is the minimum WordPress version stated in the README,
-        # the lowest minor that passes on every PHP line above; change both
-        # together. While it matches the locked minor, both rows test the same.
-        wordpress: ['locked', '7.1']
+        # other entry is the minimum WordPress version stated in the README;
+        # change both together.
+        wordpress: ['locked', '6.4']
+        # "locked": the PHPUnit in composer.lock. The include entry below adds
+        # the lowest release composer.json allows: its floor is the first one
+        # that classifies deprecations as DeprecationReportingTest expects.
+        phpunit: ['locked']
         canary: [false]
+        include:
+          - php: '8.3'
+            wordpress: locked
+            phpunit: lowest
+            canary: false
         # Canaries: PHP lines not supported yet, tested early without blocking.
         # Add one as an include entry, e.g. `- php: '8.7'` with
-        # `wordpress: locked` and `canary: true`.
+        # `wordpress: locked`, `phpunit: locked` and `canary: true`.
 
     steps:
       - name: Checkout code
@@ -68,6 +76,10 @@ jobs:
       - name: Use WordPress ${{ matrix.wordpress }}
         if: matrix.wordpress != 'locked'
         run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
+
+      - name: Use the lowest PHPUnit
+        if: matrix.phpunit == 'lowest'
+        run: composer update --no-interaction --prefer-lowest --with-all-dependencies phpunit/phpunit
 
       - name: Run the test suites
         run: task test

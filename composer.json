@@ -2,7 +2,7 @@
     "name": "gebruederheitz/wp-test-support",
     "description": "Run PHPUnit integration tests against real WordPress, in-process, on SQLite.",
     "type": "library",
-    "license": "Unlicense",
+    "license": "MIT",
     "keywords": ["wordpress", "phpunit", "sqlite", "testing"],
     "autoload": {
         "psr-4": {
@@ -26,11 +26,12 @@
         "ext-pdo_sqlite": "*",
         "ext-zip": "*",
         "composer-runtime-api": "^2.2",
-        "phpunit/phpunit": "^12.0"
+        "phpunit/phpunit": "^12.5.13"
     },
     "require-dev": {
         "johnpbloch/wordpress-core": "7.1.*@stable",
         "phpstan/phpstan": "^2.3.7",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
         "szepeviktor/phpstan-wordpress": "^v2.0.4"
     },
     "suggest": {

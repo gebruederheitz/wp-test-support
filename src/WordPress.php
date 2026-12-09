@@ -155,6 +155,7 @@ final class WordPress
             plugins: $config->plugins,
             admin: $config->admin,
             autoloader: $vendor . '/autoload.php',
+            sqliteDirectory: $sqlite,
         );
 
         self::install($site, $version);
@@ -174,6 +175,7 @@ final class WordPress
                     ($config->afterLoad)();
                 }
             },
+            $site->thirdPartyPaths(),
         );
     }
 

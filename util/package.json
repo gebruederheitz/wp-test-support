@@ -13,7 +13,7 @@
         "url": "git+https://github.com/gebruederheitz/wp-test-support.git"
     },
     "author": "/gebrüderheitz <kontakt@gebruederheitz.de>",
-    "license": "Unlicense",
+    "license": "MIT",
     "bugs": {
         "url": "https://github.com/gebruederheitz/wp-test-support/issues"
     },
