@@ -98,9 +98,11 @@ final class BootTest extends TestCase
         $this->assertTrue(function_exists('add_submenu_page'));
         // Set at file scope by wp-admin/includes/file.php, without declaring
         // it global: it must still end up global.
+        $descriptions = $GLOBALS['wp_file_descriptions'] ?? null;
+        $this->assertIsArray($descriptions);
         $this->assertSame(
             'Theme Functions',
-            $GLOBALS['wp_file_descriptions']['functions.php'] ?? null,
+            $descriptions['functions.php'] ?? null,
         );
     }
 

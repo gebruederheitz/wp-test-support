@@ -104,7 +104,7 @@ final class StateSnapshot
     private static ?self $pending = null;
 
     /**
-     * @param array<string, WP_Hook> $filters
+     * @param array<array-key, WP_Hook> $filters keys are hook names; numeric ones are ints
      * @param array<string, mixed> $globals
      * @param array<string, array{object, array<string, mixed>}> $objects
      * @param array<class-string, ?array{object, array<string, mixed>}> $singletons
@@ -134,7 +134,7 @@ final class StateSnapshot
 
         $filters = array_map(
             static fn(WP_Hook $hook): WP_Hook => clone $hook,
-            $GLOBALS['wp_filter'],
+            self::hooks(),
         );
 
         // Every global, by value: arrays are copied on write, so this is
@@ -175,7 +175,13 @@ final class StateSnapshot
                     : [$instance, ObjectState::capture($instance)];
         }
 
-        $database = $GLOBALS['wpdb'];
+        $database = $GLOBALS['wpdb'] ?? null;
+
+        if (!($database instanceof wpdb)) {
+            throw new RuntimeException(
+                'The global $wpdb is not a wpdb object: WordPress is not loaded.',
+            );
+        }
 
         $snapshot = new self(
             $filters,
@@ -239,6 +245,39 @@ final class StateSnapshot
         if ($failure !== null) {
             throw $failure;
         }
+    }
+
+    /**
+     * WordPress's hooks, as WordPress keeps them: a WP_Hook per hook name.
+     *
+     * @return array<array-key, WP_Hook>
+     */
+    private static function hooks(): array
+    {
+        $hooks = $GLOBALS['wp_filter'] ?? null;
+
+        if (!is_array($hooks)) {
+            throw new RuntimeException(
+                'The global $wp_filter is not an array: WordPress is not loaded.',
+            );
+        }
+
+        $checked = [];
+
+        foreach ($hooks as $name => $hook) {
+            if (!($hook instanceof WP_Hook)) {
+                throw new RuntimeException(
+                    sprintf(
+                        'The global $wp_filter[%s] is not a WP_Hook object.',
+                        $name,
+                    ),
+                );
+            }
+
+            $checked[$name] = $hook;
+        }
+
+        return $checked;
     }
 
     private function restoreHooks(): void
@@ -305,7 +344,8 @@ final class StateSnapshot
 
         $survived = $database->get_var(
             $database->prepare(
-                "SELECT COUNT(*) FROM {$database->options} WHERE option_name = %s",
+                'SELECT COUNT(*) FROM %i WHERE option_name = %s',
+                $database->options,
                 self::SENTINEL,
             ),
         );

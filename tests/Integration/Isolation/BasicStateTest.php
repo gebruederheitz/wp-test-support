@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Gebruederheitz\WpTestSupport\Tests\Integration\Isolation;
 
 use Gebruederheitz\WpTestSupport\TestCase;
+use Gebruederheitz\WpTestSupport\Tests\Integration\AdminMenu;
 use PHPUnit\Framework\Attributes\Depends;
 
 /**
@@ -58,7 +59,7 @@ final class BasicStateTest extends TestCase
         $this->assertSame(0, get_current_user_id());
         $this->assertNotContains(
             self::PAGE,
-            array_column($GLOBALS['submenu']['tools.php'] ?? [], 2),
+            AdminMenu::submenuSlugs('tools.php'),
         );
 
         $this->assertFalse(get_option('wpts_isolation'));
@@ -68,6 +69,7 @@ final class BasicStateTest extends TestCase
         );
 
         $this->assertArrayNotHasKey('page', $_GET);
+        $this->assertIsArray($GLOBALS['wp_theme_directories']);
         $this->assertNotContains(__DIR__, $GLOBALS['wp_theme_directories']);
         $this->assertArrayNotHasKey('wpts_new_global', $GLOBALS);
     }

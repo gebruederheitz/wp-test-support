@@ -50,6 +50,9 @@ final class RestTest extends TestCase
         );
     }
 
+    /**
+     * @param non-falsy-string $path
+     */
     private static function addRoute(string $path): void
     {
         add_action('rest_api_init', static function () use ($path): void {

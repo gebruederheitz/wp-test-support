@@ -168,7 +168,11 @@ final readonly class Site
      */
     public static function recordMail(mixed $return, mixed $mail): bool
     {
-        $GLOBALS[WordPress::SENT_MAIL_GLOBAL][] = $mail;
+        $sent = $GLOBALS[WordPress::SENT_MAIL_GLOBAL] ?? [];
+        $GLOBALS[WordPress::SENT_MAIL_GLOBAL] = [
+            ...is_array($sent) ? $sent : [],
+            $mail,
+        ];
 
         return true;
     }

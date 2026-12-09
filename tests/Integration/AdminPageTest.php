@@ -20,7 +20,7 @@ final class AdminPageTest extends TestCase
 
         $this->assertContains(
             'wpts-fixture',
-            array_column($GLOBALS['submenu']['tools.php'] ?? [], 2),
+            AdminMenu::submenuSlugs('tools.php'),
         );
 
         $hook = get_plugin_page_hookname('wpts-fixture', 'tools.php');
@@ -44,7 +44,7 @@ final class AdminPageTest extends TestCase
 
         $this->assertNotContains(
             'wpts-fixture',
-            array_column($GLOBALS['submenu']['tools.php'] ?? [], 2),
+            AdminMenu::submenuSlugs('tools.php'),
         );
     }
 }

@@ -76,10 +76,11 @@ final class WordPressBehaviourTest extends TestCase
         $this->assertFalse(wp_script_is('wpts-script', 'registered'));
         $this->assertFalse(wp_style_is('wpts-style', 'registered'));
         $this->assertArrayNotHasKey('wpts_setting', get_registered_settings());
-        $this->assertArrayNotHasKey(
-            'wpts_section',
-            $GLOBALS['wp_settings_sections']['general'] ?? [],
-        );
+        $sections = $GLOBALS['wp_settings_sections'] ?? [];
+        $this->assertIsArray($sections);
+        $general = $sections['general'] ?? [];
+        $this->assertIsArray($general);
+        $this->assertArrayNotHasKey('wpts_section', $general);
         $this->assertSame([], get_settings_errors('general'));
         $this->assertArrayNotHasKey('wpts', $_COOKIE);
     }

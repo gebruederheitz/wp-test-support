@@ -33,12 +33,15 @@ Tooling runs through [go-task](https://taskfile.dev) (`Taskfile.yaml`). Node and
 ```bash
 task install    # composer install + npm install
 task test       # php -l, then the unit suite, then the integration suite (separate processes)
-task lint       # prettier check on src/, resources/, tests/ + phpstan
+task lint       # prettier check on src/, resources/, tests/ + phpstan (level and paths in .phpstan.neon)
 task prettier   # prettier --write on the same paths
 task release    # lint, then release-it (see Releases)
 vendor/bin/phpunit --testsuite integration --filter BlockTest
 WP_TEST_SUPPORT_WORDPRESS_DIR=/path/to/other/core vendor/bin/phpunit --testsuite integration  # another WordPress
 ```
+
+PHPStan runs without a baseline. Where WordPress hands over `mixed` (globals, untyped returns), narrow it with real checks
+or test assertions; a `@phpstan-ignore` needs an identifier and a reason, and only where typing would change behaviour.
 
 CI (`.github/workflows/test.yml`) runs `task test` on every supported PHP line × {WordPress in `composer.lock`,
 the minimum WordPress version}, and `task lint` on the versions in `.tool-versions`.

@@ -62,13 +62,19 @@ final class Installer
     private static function activateTheme(string $stylesheet): void
     {
         $theme = wp_get_theme($stylesheet);
+        $directories = $GLOBALS['wp_theme_directories'] ?? [];
 
         if (!$theme->exists() || $theme->errors()) {
             throw new SetupFailed(
                 sprintf(
                     'The theme %s is not in any theme directory (%s)%s',
                     $stylesheet,
-                    implode(', ', (array) $GLOBALS['wp_theme_directories']),
+                    implode(
+                        ', ',
+                        is_array($directories)
+                            ? array_filter($directories, is_string(...))
+                            : [],
+                    ),
                     $theme->errors()
                         ? ': ' . $theme->errors()->get_error_message()
                         : '.',
