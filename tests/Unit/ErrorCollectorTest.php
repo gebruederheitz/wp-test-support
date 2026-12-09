@@ -6,6 +6,7 @@ namespace Gebruederheitz\WpTestSupport\Tests\Unit;
 
 use Gebruederheitz\WpTestSupport\Exception\SetupFailed;
 use Gebruederheitz\WpTestSupport\Internal\ErrorCollector;
+use Gebruederheitz\WpTestSupport\Internal\Filesystem;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
@@ -129,6 +130,40 @@ final class ErrorCollectorTest extends TestCase
         ]);
 
         $this->assertNull(error_get_last(), 'Not passed on to PHP either');
+    }
+
+    public function testTakesASingleFileAsNothingButItself(): void
+    {
+        $directory = sys_get_temp_dir() . '/wpts-' . bin2hex(random_bytes(4));
+        mkdir($directory);
+
+        try {
+            // raise.ph is listed; raise.php only shares its path as a prefix.
+            touch($directory . '/raise.ph');
+            file_put_contents(
+                $directory . '/raise.php',
+                "<?php\nreturn static function (): void { strtolower(null); };\n",
+            );
+            $raise = require $directory . '/raise.php';
+
+            if (!is_callable($raise)) {
+                $this->fail('raise.php returns a closure');
+            }
+
+            $this->expectException(SetupFailed::class);
+            $this->expectExceptionMessage(
+                'Deprecated: strtolower(): Passing null',
+            );
+
+            self::collect(
+                static function () use ($raise): void {
+                    $raise();
+                },
+                [$directory . '/raise.ph'],
+            );
+        } finally {
+            Filesystem::remove($directory);
+        }
     }
 
     public function testTreatsNoCodeAsThirdPartyByDefault(): void

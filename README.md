@@ -161,7 +161,8 @@ Calls to deprecated WordPress API aren't reported at runtime: WordPress raises t
 analysis with [`phpstan/phpstan-deprecation-rules`](https://github.com/phpstan/phpstan-deprecation-rules) and the
 WordPress stubs, which [`szepeviktor/phpstan-wordpress`](https://github.com/szepeviktor/phpstan-wordpress) brings.
 The rules flag calls to deprecated functions, classes and methods from the stubs' `@deprecated` tags, but not
-deprecated arguments or hooks. PHPStan's paths must cover your templates too:
+deprecated hooks, nor deprecated arguments (except where the stubs' parameter types already rule them out). PHPStan's
+paths must cover your templates too:
 
 ```neon
 # phpstan.neon
