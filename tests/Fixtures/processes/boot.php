@@ -26,6 +26,13 @@ $config = match ($scenario) {
             });
         },
     ),
+    'deprecated-api-while-loading' => new Config(
+        beforeLoad: static function (): void {
+            add_action('init', static function (): void {
+                get_page_by_title('wpts');
+            });
+        },
+    ),
     'exit-during-install' => new Config(
         pluginDirectory: __DIR__ . '/../plugins',
         plugins: ['exits-on-activation/exits-on-activation.php'],

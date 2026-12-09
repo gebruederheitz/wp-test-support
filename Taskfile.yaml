@@ -23,6 +23,7 @@ tasks:
       - resources/**/*.php
       - tests/**/*.php
       - phpunit.xml.dist
+      - phpunit.unit.xml.dist
       - composer.lock
       - .tool-versions
     cmds:
@@ -36,9 +37,9 @@ tasks:
           echo "$errors" >&2
           exit 1
         fi
-      - composer test -- --testsuite unit
+      - composer test -- --configuration phpunit.unit.xml.dist
       # A process of its own: WordPress, once loaded, stays loaded.
-      - composer test -- --testsuite integration
+      - composer test
 
   prettier:
     desc: Make prettier process and fix all files in src/, resources/ and tests/

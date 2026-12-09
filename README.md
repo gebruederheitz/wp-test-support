@@ -3,8 +3,8 @@
 Run PHPUnit integration tests against **real WordPress**, in-process, on **SQLite**: no database server, no Docker,
 no hand-written stand-ins for WordPress functions. A Composer dev package for the gebruederheitz WordPress libraries.
 
-On first use in a PHPUnit run, the package installs WordPress into a fresh temporary SQLite database, loads it into
-the test process and puts WordPress state back after every test. A run with a handful of tests takes about a second.
+Once per PHPUnit run, the package installs WordPress into a fresh temporary SQLite database, loads it into the test
+process and puts WordPress state back after every test. A run with a handful of tests takes about a second.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ the test process and puts WordPress state back after every test. A run with a ha
 - Hand-made stand-ins for WordPress functions (e.g. `add_action()` defined in a unit-test bootstrap) must not be
   loaded in the process that runs the integration tests. If they are, the setup fails and says where they are
   defined.
-- WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 7.1
+- WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 6.4
   is the oldest version supported (see [WordPress versions](#wordpress-versions)).
 - Network access on the first run, to download the SQLite integration (see [SQLite integration](#sqlite-integration)).
 
@@ -30,8 +30,7 @@ The package finds WordPress core wherever Composer installed it, including the `
 
 ## Setup
 
-Configure WordPress in the bootstrap file of your PHPUnit configuration. This loads nothing yet: WordPress is
-installed and loaded when the first test that needs it runs.
+Configure WordPress in the bootstrap file of your integration tests' PHPUnit configuration, and load it there:
 
 ```php
 // tests/bootstrap.php
@@ -47,7 +46,11 @@ WordPress::configure(
         admin: true,
     ),
 );
+WordPress::boot();
 ```
+
+Without `WordPress::boot()`, WordPress is installed and loaded when the first test that needs it runs; but then
+PHPUnit can't tell which deprecations are yours (see [Unit and integration suites](#unit-and-integration-suites)).
 
 Every argument is optional:
 
@@ -82,28 +85,64 @@ declare them `global` if WordPress code reads them as globals.
 
 ### Unit and integration suites
 
-Keep tests that need no WordPress in a suite of their own, and run each suite in its own process: once WordPress is
-loaded, it stays loaded for the rest of the process.
+Give the integration tests a PHPUnit configuration of their own, whose bootstrap loads WordPress, and keep tests that
+need no WordPress in another one. Once WordPress is loaded, it stays loaded for the rest of the process.
 
 ```xml
-<!-- phpunit.xml.dist -->
+<!-- phpunit.xml.dist: the integration tests -->
 <phpunit bootstrap="tests/bootstrap.php" failOnDeprecation="true" failOnNotice="true" failOnWarning="true" ...>
     <testsuites>
-        <testsuite name="unit">
-            <directory>tests/Unit</directory>
-        </testsuite>
         <testsuite name="integration">
             <directory>tests/Integration</directory>
         </testsuite>
     </testsuites>
+    <source ignoreIndirectDeprecations="true">
+        <include>
+            <directory>src</directory>
+            <directory>tests</directory>
+        </include>
+        <deprecationTrigger>
+            <function>_deprecated_function</function>
+            <function>_deprecated_argument</function>
+            <function>_deprecated_hook</function>
+            <function>_deprecated_file</function>
+            <function>_deprecated_class</function>
+            <function>_deprecated_constructor</function>
+            <function>wp_trigger_error</function>
+        </deprecationTrigger>
+    </source>
+</phpunit>
+```
+
+```xml
+<!-- phpunit.unit.xml.dist: the unit tests, without WordPress -->
+<phpunit bootstrap="vendor/autoload.php" failOnDeprecation="true" failOnNotice="true" failOnWarning="true" ...>
+    <testsuites>
+        <testsuite name="unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+    </testsuites>
+    <source ignoreIndirectDeprecations="true">
+        <include>
+            <directory>src</directory>
+            <directory>tests</directory>
+        </include>
+    </source>
 </phpunit>
 ```
 
 ```bash
-vendor/bin/phpunit --testsuite unit && vendor/bin/phpunit --testsuite integration
+vendor/bin/phpunit --configuration phpunit.unit.xml.dist && vendor/bin/phpunit
 ```
 
-The unit suite never loads WordPress, because only the integration tests extend this package's `TestCase`.
+Only the deprecations you can act on fail the run: ones raised in your code (`<source>`), and ones raised by code
+your code calls, such as deprecated WordPress API. `ignoreIndirectDeprecations` ignores the ones WordPress core or
+other third-party code raises from its own code, e.g. an older WordPress on a newer PHP line. WordPress raises its
+deprecation notices through `_deprecated_function()` and its siblings; as deprecation triggers, they make PHPUnit
+attribute a notice to the code that called the deprecated API rather than to WordPress. PHPUnit only accepts them if
+they are declared once the bootstrap has run: hence `WordPress::boot()` in the bootstrap, and the unit tests in a
+configuration without them. One gap remains: when WordPress applies a deprecated hook, the callback your code hooked
+into it isn't on the call stack, so PHPUnit ignores that `_deprecated_hook()` notice.
 
 ## Writing an integration test
 
@@ -176,15 +215,18 @@ inside the object are not. Not reset:
 ### Strictness
 
 Any PHP error, warning, notice or deprecation raised while WordPress installs or loads fails the setup with a
-`SetupFailed` exception that lists them, and so does any exception or `wp_die()` while it loads. Such a failure is
+`SetupFailed` exception that lists them, and so does any exception or `wp_die()` while it loads. Booted in the
+bootstrap, such a failure stops the run with PHPUnit's "Error in bootstrap script"; booted by the first test, it is
 final: every later test class in the run fails with the same exception. PHPUnit itself only watches the tests, so
-without this a deprecation in WordPress core or in your fixtures would go unnoticed. Inside tests, your PHPUnit
+without this a deprecation in your fixtures would go unnoticed. As in the PHPUnit configuration above, deprecations
+that WordPress core, the SQLite integration or Composer packages raise from their own code are ignored; calls from
+your code to deprecated WordPress API are not. Inside tests, your PHPUnit
 configuration decides; with `WP_DEBUG` on, WordPress reports `_doing_it_wrong()` and deprecated calls as notices
 and deprecations.
 
 PHPUnit doesn't watch your own `setUpBeforeClass()` either: errors raised there pass unnoticed, so keep WordPress
-calls in `setUp()` or the tests. Data providers run before any test, before WordPress is loaded, so they can't call
-WordPress functions.
+calls in `setUp()` or the tests. Data providers run before any test: they can call WordPress functions only if the
+bootstrap loads WordPress.
 
 `wp_die()` throws `Gebruederheitz\WpTestSupport\Exception\WordPressDied` (with the message, `title`, `args` and
 the response code as exception code) instead of ending the PHPUnit process, so it can be asserted with
@@ -214,7 +256,7 @@ Actions matrix:
 strategy:
   matrix:
     php: ['8.3', '8.4']
-    wordpress: ['locked', '7.1']
+    wordpress: ['locked', '6.4']
 steps:
   # ... checkout, PHP, Composer cache, composer install
   - name: Use WordPress ${{ matrix.wordpress }}
@@ -225,7 +267,7 @@ steps:
     with:
       path: vendor/.cache/wp-test-support
       key: wp-test-support-sqlite-${{ hashFiles('vendor/gebruederheitz/wp-test-support/src/Sqlite/SqliteIntegration.php') }}
-  - run: vendor/bin/phpunit --testsuite integration
+  - run: vendor/bin/phpunit
 ```
 
 A cache of `vendor/` alone isn't enough: it is saved once per `composer.lock`, possibly by a job that never ran the
@@ -235,11 +277,10 @@ This repository's own workflow, [`.github/workflows/test.yml`](.github/workflows
 
 ## WordPress versions
 
-The package is tested against the WordPress version in `composer.lock` and against the minimum, WordPress 7.1, on
-every PHP line in the CI matrix. The minimum is the lowest WordPress minor that loads without errors, warnings,
-notices or deprecations on all of those PHP lines. Older versions raise deprecations from WordPress core itself on
-newer PHP lines: up to 6.5 on PHP 8.4 and later, up to 7.0 on PHP 8.6. When the PHP matrix grows, the minimum
-moves up one minor version at a time until it passes again.
+The package is tested against the WordPress version in `composer.lock` and against the minimum, WordPress 6.4, on
+every PHP line in the CI matrix. 6.4 is also the oldest version the SQLite integration supports. Older WordPress
+versions raise PHP deprecations from their own code on newer PHP lines (up to 6.5 on PHP 8.4 and later, up to 7.0
+on PHP 8.6); the setup and the recommended PHPUnit configuration ignore them.
 
 ## License
 

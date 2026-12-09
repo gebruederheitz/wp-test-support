@@ -7,7 +7,8 @@ use Gebruederheitz\WpTestSupport\WordPress;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-// Loaded by the integration tests only: the unit tests never boot WordPress.
+// The integration suite's bootstrap (phpunit.xml.dist); the unit suite has a
+// configuration of its own and never loads WordPress.
 WordPress::configure(
     new Config(
         themeDirectories: [__DIR__ . '/Fixtures/themes'],
@@ -26,3 +27,7 @@ WordPress::configure(
         },
     ),
 );
+
+// Loaded here rather than by the first test, so that WordPress's deprecation
+// functions are declared when PHPUnit reads them as deprecation triggers.
+WordPress::boot();

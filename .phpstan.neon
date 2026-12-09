@@ -6,5 +6,9 @@ parameters:
     - tests/
   excludePaths:
     - tests/Fixtures/
+  # Fixture functions the tests call: known, but not analysed.
+  scanFiles:
+    - tests/Fixtures/deprecations/first-party.php
+    - tests/Fixtures/third-party/code.php
 includes:
   - vendor/szepeviktor/phpstan-wordpress/extension.neon

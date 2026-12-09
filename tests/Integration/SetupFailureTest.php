@@ -37,6 +37,10 @@ final class SetupFailureTest extends TestCase
             PHP_VERSION .
             ":\nDeprecated: Something old in",
         ];
+        yield 'deprecated WordPress API while loading' => [
+            'deprecated-api-while-loading',
+            ":\nDeprecated: Function get_page_by_title is ",
+        ];
         yield 'exit during install' => [
             'exit-during-install',
             'failed with exit code 0',

@@ -7,7 +7,8 @@
  *
  * Usage: php install.php <site JSON>
  * Exits non-zero and prints the reason when anything goes wrong, including
- * any PHP error, warning, notice or deprecation.
+ * any PHP error, warning, notice or deprecation (except deprecations
+ * third-party code raises from its own code, see ErrorCollector).
  */
 
 declare(strict_types=1);
@@ -31,6 +32,7 @@ use Gebruederheitz\WpTestSupport\Internal\Site;
         ErrorCollector::run(
             'Installing WordPress',
             static fn() => Installer::install($site),
+            $site->thirdPartyDirectories(),
         );
         echo Installer::SUCCESS . "\n";
     } catch (Throwable $e) {
