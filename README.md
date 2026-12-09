@@ -52,8 +52,12 @@ doesn't create a `wp-content/` directory in your project:
 composer require --dev gebruederheitz/wp-test-support johnpbloch/wordpress-core wp-plugin/sqlite-database-integration
 ```
 
-From [WPackagist](https://wpackagist.org) instead, use the repository `https://wpackagist.org` and the package
-`wpackagist-plugin/sqlite-database-integration`, in `installer-paths` too.
+From [WPackagist](https://wpackagist.org) instead, use this repository entry and require
+`wpackagist-plugin/sqlite-database-integration`, which also replaces the package name in `installer-paths`:
+
+```json
+{ "type": "composer", "url": "https://wpackagist.org", "only": ["wpackagist-plugin/*"] }
+```
 
 The package finds WordPress core and the plugin wherever Composer installed them, including the
 `extra.wordpress-install-dir` of `johnpbloch/wordpress-core-installer`.

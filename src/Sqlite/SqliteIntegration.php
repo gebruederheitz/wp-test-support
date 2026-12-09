@@ -63,12 +63,14 @@ final class SqliteIntegration
 
         throw new SetupFailed(
             sprintf(
-                'The SQLite integration plugin was not found. Require it as a dev dependency, as WordPress core: ' .
-                    'add {"type": "composer", "url": "https://repo.wp-packages.org"} to "repositories" in composer.json, ' .
-                    'allow the composer/installers plugin, and run composer require --dev %s (or %s, from WPackagist). ' .
+                'The SQLite integration plugin was not found. Require it as a dev dependency, as WordPress core ' .
+                    '(see Installation in the README of gebruederheitz/wp-test-support). In composer.json: ' .
+                    'add {"type": "composer", "url": "https://repo.wp-packages.org", "only": ["wp-plugin/*"]} to "repositories", ' .
+                    'set config.allow-plugins."composer/installers" to true, and set extra.installer-paths to ' .
+                    '{"vendor/wp-plugins/{$name}/": ["%1$s"]}, so the plugin doesn\'t go into wp-content/ in your project. ' .
+                    'Then run composer require --dev %1$s. ' .
                     'Or point Config::$sqliteDirectory or the environment variable WP_TEST_SUPPORT_SQLITE_DIR at a copy of the plugin.',
                 self::PACKAGES[0],
-                self::PACKAGES[1],
             ),
         );
     }

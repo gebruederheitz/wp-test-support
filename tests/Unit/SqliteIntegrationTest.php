@@ -13,21 +13,21 @@ use PHPUnit\Framework\TestCase;
 
 final class SqliteIntegrationTest extends TestCase
 {
-    private string $cache;
+    private string $directory;
 
     #[Before]
-    public function createCache(): void
+    public function createDirectory(): void
     {
-        $this->cache =
+        $this->directory =
             sys_get_temp_dir() .
             '/wp-test-support-unit-' .
             bin2hex(random_bytes(6));
     }
 
     #[After]
-    public function removeCache(): void
+    public function removeDirectory(): void
     {
-        Filesystem::remove($this->cache);
+        Filesystem::remove($this->directory);
     }
 
     public function testUsesTheConfiguredDirectory(): void
@@ -47,14 +47,14 @@ final class SqliteIntegrationTest extends TestCase
 
     public function testRejectsAConfiguredDirectoryWithoutThePlugin(): void
     {
-        mkdir($this->cache, 0777, true);
+        mkdir($this->directory, 0777, true);
 
         $this->expectException(SetupFailed::class);
         $this->expectExceptionMessage(
             'is not the SQLite integration plugin (it needs db.copy, load.php, wp-includes/sqlite/db.php)',
         );
 
-        SqliteIntegration::locate($this->cache);
+        SqliteIntegration::locate($this->directory);
     }
 
     public function testFollowsTheInstallPathComposerReportsForWpPackagesFirst(): void
@@ -96,6 +96,9 @@ final class SqliteIntegrationTest extends TestCase
         $this->expectException(SetupFailed::class);
         $this->expectExceptionMessage(
             '{"type": "composer", "url": "https://repo.wp-packages.org"}',
+        );
+        $this->expectExceptionMessage(
+            '{"vendor/wp-plugins/{$name}/": ["wp-plugin/sqlite-database-integration"]}',
         );
         $this->expectExceptionMessage(
             'composer require --dev wp-plugin/sqlite-database-integration',
@@ -145,12 +148,12 @@ final class SqliteIntegrationTest extends TestCase
 
     public function testWritesTheDropInFromThePluginsTemplate(): void
     {
-        $plugin = $this->cache . "/plugin's copy";
+        $plugin = $this->directory . "/plugin's copy";
         mkdir($plugin, 0777, true);
         file_put_contents($plugin . '/db.copy', self::TEMPLATE);
 
-        SqliteIntegration::writeDropIn($plugin, $this->cache . '/db.php');
-        $dropIn = (string) file_get_contents($this->cache . '/db.php');
+        SqliteIntegration::writeDropIn($plugin, $this->directory . '/db.php');
+        $dropIn = (string) file_get_contents($this->directory . '/db.php');
 
         $this->assertStringStartsWith(
             "<?php\n// Generated from db.copy by gebruederheitz/wp-test-support.\n",
@@ -159,22 +162,25 @@ final class SqliteIntegrationTest extends TestCase
         $this->assertStringNotContainsString('{SQLITE_', $dropIn);
         $this->assertSame(
             [$plugin, "plugin's copy/load.php"],
-            include $this->cache . '/db.php',
+            include $this->directory . '/db.php',
             'Placeholders filled in, quotes escaped',
         );
     }
 
     public function testRefusesATemplateWithoutThePlaceholders(): void
     {
-        mkdir($this->cache, 0777, true);
-        file_put_contents($this->cache . '/db.copy', "<?php\nreturn [];\n");
+        mkdir($this->directory, 0777, true);
+        file_put_contents($this->directory . '/db.copy', "<?php\nreturn [];\n");
 
         $this->expectException(SetupFailed::class);
         $this->expectExceptionMessage(
             'has no {SQLITE_IMPLEMENTATION_FOLDER_PATH} placeholder',
         );
 
-        SqliteIntegration::writeDropIn($this->cache, $this->cache . '/db.php');
+        SqliteIntegration::writeDropIn(
+            $this->directory,
+            $this->directory . '/db.php',
+        );
     }
 
     /** Stands in for the plugin's db.copy: just its two placeholders. */
@@ -186,7 +192,7 @@ final class SqliteIntegrationTest extends TestCase
      */
     private function plugin(string $name, ?string $version): string
     {
-        $directory = $this->cache . '/' . $name;
+        $directory = $this->directory . '/' . $name;
         mkdir($directory . '/wp-includes/sqlite', 0777, true);
         file_put_contents($directory . '/db.copy', self::TEMPLATE);
         file_put_contents($directory . '/wp-includes/sqlite/db.php', "<?php\n");
