@@ -2,7 +2,7 @@
     "name": "gebruederheitz/wp-test-support",
     "description": "Run PHPUnit integration tests against real WordPress, in-process, on SQLite.",
     "type": "library",
-    "license": "Unlicense",
+    "license": "MIT",
     "keywords": ["wordpress", "phpunit", "sqlite", "testing"],
     "autoload": {
         "psr-4": {

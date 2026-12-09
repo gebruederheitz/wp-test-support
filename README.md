@@ -243,6 +243,6 @@ moves up one minor version at a time until it passes again.
 
 ## License
 
-This package is released under [the Unlicense](LICENSE). It bundles neither WordPress nor the SQLite integration
+This package is released under [the MIT License](LICENSE). It bundles neither WordPress nor the SQLite integration
 plugin: both are licensed GPL-2.0-or-later and are installed from upstream (WordPress through Composer, the plugin as
 its release download). Running the tests loads them, together with this package and your code, in one PHP process.

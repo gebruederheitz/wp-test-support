@@ -14,14 +14,13 @@ version pin). Everything in `src/Internal/` is `@internal` and may change in any
 
 ## Licence constraint
 
-The package is Unlicense. **Never commit WordPress core files, files of the SQLite integration plugin (including its
+The package is MIT. **Never commit WordPress core files, files of the SQLite integration plugin (including its
 `db.copy` drop-in template), or code from wordpress-develop's test framework (`wp-phpunit`)**, copied or modified:
-they are GPL. The `db.php` drop-in is generated at runtime from the installed plugin's `db.copy`
+they are GPL, and GPL code can't be relicensed as MIT. The `db.php` drop-in is generated at runtime from the installed plugin's `db.copy`
 (`SqliteIntegration::writeDropIn()`, into the temp `wp-content`), and the per-test isolation is written against
 WordPress's public API without the upstream test framework as a source. Use the plugin's built release (the GitHub
 release zip), not its source tree, where `wp-includes/database` is a symlink into another package. Composite actions
-are our own YAML; don't paste upstream scripts (e.g. `wp-setup.sh`) into them. Whether the licence changes to
-GPL-2.0-or-later is the maintainer's decision.
+are our own YAML; don't paste upstream scripts (e.g. `wp-setup.sh`) into them.
 
 ## Commands
 
