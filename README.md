@@ -300,7 +300,9 @@ This repository's own workflow, [`.github/workflows/test.yml`](.github/workflows
 ## WordPress versions
 
 The package is tested against the WordPress version in `composer.lock` and against the minimum, WordPress 6.4, on
-every PHP line in the CI matrix. 6.4 is also the oldest version the SQLite integration supports. Older WordPress
+every PHP line in the CI matrix. The lock follows the latest WordPress release, as Dependabot proposes each one; the
+minimum is enforced by a `conflict` entry in `composer.json` and tested in CI, down to its first release. 6.4 is also
+the oldest version the SQLite integration supports. Older WordPress
 versions raise PHP deprecations from their own code on newer PHP lines (up to 6.5 on PHP 8.4 and later, up to 7.0
 on PHP 8.6); the setup and the recommended PHPUnit configuration ignore them.
 

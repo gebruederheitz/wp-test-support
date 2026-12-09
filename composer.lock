@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bc5f4e792331fec9a7ceda2581cf2d60",
+    "content-hash": "87f595a78f84df31654c52095fcbf478",
     "packages": [
         {
             "name": "myclabs/deep-copy",
@@ -1873,16 +1873,16 @@
         },
         {
             "name": "johnpbloch/wordpress-core",
-            "version": "7.1.5",
+            "version": "7.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/johnpbloch/wordpress-core.git",
-                "reference": "153623a271706b442dfc66e2159820e834737c0d"
+                "reference": "83338cbb5e64ddc692824805ae2099bf5ed19314"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/johnpbloch/wordpress-core/zipball/153623a271706b442dfc66e2159820e834737c0d",
-                "reference": "153623a271706b442dfc66e2159820e834737c0d",
+                "url": "https://api.github.com/repos/johnpbloch/wordpress-core/zipball/83338cbb5e64ddc692824805ae2099bf5ed19314",
+                "reference": "83338cbb5e64ddc692824805ae2099bf5ed19314",
                 "shasum": ""
             },
             "require": {
@@ -1890,7 +1890,7 @@
                 "php": ">=7.4"
             },
             "provide": {
-                "wordpress/core-implementation": "7.1.5"
+                "wordpress/core-implementation": "7.2.0"
             },
             "type": "wordpress-core",
             "notification-url": "https://packagist.org/downloads/",
@@ -1917,7 +1917,7 @@
                 "source": "https://core.trac.wordpress.org/browser",
                 "wiki": "https://codex.wordpress.org/"
             },
-            "time": "2026-11-18T18:01:43+00:00"
+            "time": "2026-12-08T23:41:45+00:00"
         },
         {
             "name": "php-stubs/wordpress-stubs",
@@ -2183,9 +2183,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "johnpbloch/wordpress-core": 0
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

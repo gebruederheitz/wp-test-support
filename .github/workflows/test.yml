@@ -15,10 +15,11 @@ concurrency:
 
 jobs:
   # Every supported PHP line against the WordPress core composer.lock pins
-  # and against the minimum WordPress version this package supports.
+  # (the latest release, through Dependabot) and against the minimum
+  # WordPress version this package supports.
   # Prebuilt PHP from setup-php, so no PHP is compiled here.
   test:
-    name: Test (PHP ${{ matrix.php }}, WordPress ${{ matrix.wordpress }}${{ matrix.lowest && ', lowest PHPUnit and SQLite integration' || '' }}${{ matrix.canary && ', canary' || '' }})
+    name: Test (PHP ${{ matrix.php }}, ${{ matrix.lowest && 'lowest WordPress, PHPUnit and SQLite integration' || format('WordPress {0}', matrix.wordpress) }}${{ matrix.canary && ', canary' || '' }})
     runs-on: ubuntu-latest
     # A canary may fail without failing the workflow.
     continue-on-error: ${{ matrix.canary }}
@@ -29,14 +30,16 @@ jobs:
         # the newest one the package supports. Raising the minimum means
         # changing require.php and config.platform.php in composer.json as well.
         php: ['8.3', '8.4', '8.5', '8.6']
-        # "locked": the version in composer.lock (Dependabot bumps it). The
-        # other entry is the minimum WordPress version stated in the README;
-        # change both together.
+        # "locked": the version in composer.lock (Dependabot bumps it to each
+        # new release). The other entry is the minimum WordPress version, as
+        # the conflict entry in composer.json states it, in its latest patch
+        # release; change both together.
         wordpress: ['locked', '6.4']
-        # false: PHPUnit and the SQLite integration as composer.lock pins
-        # them. The include entry below adds the lowest releases composer.json
-        # allows: PHPUnit's floor is the first release that classifies
-        # deprecations as DeprecationReportingTest expects, the plugin's is
+        # false: WordPress, PHPUnit and the SQLite integration as composer.lock
+        # pins them. The include entry below adds the lowest releases
+        # composer.json allows (WordPress's x.y.0 included): PHPUnit's floor
+        # is the first release that classifies deprecations as
+        # DeprecationReportingTest expects, the plugin's is
         # SqliteIntegration::MINIMUM_VERSION.
         lowest: [false]
         canary: [false]
@@ -70,9 +73,9 @@ jobs:
         if: matrix.wordpress != 'locked'
         run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
 
-      - name: Use the lowest PHPUnit and SQLite integration
+      - name: Use the lowest WordPress, PHPUnit and SQLite integration
         if: matrix.lowest
-        run: composer update --no-interaction --prefer-lowest --with-all-dependencies phpunit/phpunit wp-plugin/sqlite-database-integration
+        run: composer update --no-interaction --prefer-lowest --with-all-dependencies johnpbloch/wordpress-core phpunit/phpunit wp-plugin/sqlite-database-integration
 
       - name: Run the test suites
         run: task test

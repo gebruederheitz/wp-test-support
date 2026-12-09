@@ -44,7 +44,9 @@ PHPStan runs without a baseline. Where WordPress hands over `mixed` (globals, un
 or test assertions; a `@phpstan-ignore` needs an identifier and a reason, and only where typing would change behaviour.
 
 CI (`.github/workflows/test.yml`) runs `task test` on every supported PHP line × {WordPress in `composer.lock`,
-the minimum WordPress version}, and `task lint` on the versions in `.tool-versions`.
+the minimum WordPress version}, and `task lint` on the versions in `.tool-versions`. The lock follows the latest
+WordPress release (`require-dev` has no upper bound, Dependabot proposes each release); the minimum is the `conflict`
+entry for `johnpbloch/wordpress-core`, tested by the '6.4' matrix entry and CI's lowest row.
 
 ## PHP versions
 
