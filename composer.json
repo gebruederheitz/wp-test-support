@@ -1,0 +1,49 @@
+{
+    "name": "gebruederheitz/wp-test-support",
+    "description": "Run PHPUnit integration tests against real WordPress, in-process, on SQLite.",
+    "type": "library",
+    "license": "Unlicense",
+    "keywords": ["wordpress", "phpunit", "sqlite", "testing"],
+    "autoload": {
+        "psr-4": {
+            "Gebruederheitz\\WpTestSupport\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Gebruederheitz\\WpTestSupport\\Tests\\": "tests/"
+        }
+    },
+    "authors": [
+        {
+            "name": "/gebrüderheitz",
+            "email": "kontakt@gebruederheitz.de"
+        }
+    ],
+    "require": {
+        "php": ">=8.3",
+        "ext-openssl": "*",
+        "ext-pdo_sqlite": "*",
+        "ext-zip": "*",
+        "composer-runtime-api": "^2.2",
+        "phpunit/phpunit": "^12.0"
+    },
+    "require-dev": {
+        "johnpbloch/wordpress-core": "7.1.*@stable",
+        "phpstan/phpstan": "^2.3.7",
+        "szepeviktor/phpstan-wordpress": "^v2.0.4"
+    },
+    "suggest": {
+        "johnpbloch/wordpress-core": "The WordPress core the tests boot; found automatically when installed."
+    },
+    "scripts": {
+        "lint": "phpstan analyse -c .phpstan.neon --memory-limit=2G",
+        "test": "phpunit"
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.0"
+        },
+        "sort-packages": true
+    }
+}

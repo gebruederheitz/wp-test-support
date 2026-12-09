@@ -1,0 +1,10 @@
+parameters:
+  level: 6
+  paths:
+    - src/
+    - resources/
+    - tests/
+  excludePaths:
+    - tests/Fixtures/
+includes:
+  - vendor/szepeviktor/phpstan-wordpress/extension.neon

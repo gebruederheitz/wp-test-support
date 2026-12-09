@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Every supported PHP line against the WordPress core composer.lock pins
+  # and against the minimum WordPress version this package supports.
+  # Prebuilt PHP from setup-php, so no PHP is compiled here.
+  test:
+    name: Test (PHP ${{ matrix.php }}, WordPress ${{ matrix.wordpress }}${{ matrix.canary && ', canary' || '' }})
+    runs-on: ubuntu-latest
+    # A canary may fail without failing the workflow.
+    continue-on-error: ${{ matrix.canary }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every supported PHP minor line, from require.php in composer.json to
+        # the newest one the package supports. Raising the minimum means
+        # changing require.php and config.platform.php in composer.json as well.
+        php: ['8.3', '8.4', '8.5', '8.6']
+        # "locked": the version in composer.lock (Dependabot bumps it). The
+        # other entry is the minimum WordPress version stated in the README,
+        # the lowest minor that passes on every PHP line above; change both
+        # together. While it matches the locked minor, both rows test the same.
+        wordpress: ['locked', '7.1']
+        canary: [false]
+        # Canaries: PHP lines not supported yet, tested early without blocking.
+        # Add one as an include entry, e.g. `- php: '8.7'` with
+        # `wordpress: locked` and `canary: true`.
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+
+      - name: Set up go-task
+        uses: go-task/setup-task@v2
+
+      - name: Composer Cache
+        uses: gebruederheitz/actions/composer-cache@v1
+
+      # The SQLite integration the tests download, keyed on the file that
+      # pins its version and checksum. A cache of its own: the vendor cache
+      # above is saved by whichever job finishes first, lint included.
+      - name: SQLite integration cache
+        uses: actions/cache@v6
+        with:
+          path: vendor/.cache/wp-test-support
+          key: wp-test-support-sqlite-${{ hashFiles('src/Sqlite/SqliteIntegration.php') }}
+
+      - name: Use WordPress ${{ matrix.wordpress }}
+        if: matrix.wordpress != 'locked'
+        run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
+
+      - name: Run the test suites
+        run: task test
+
+  # Prettier and PHPStan on the PHP line and the Node.js version pinned in
+  # .tool-versions (setup-php takes the minor line only and installs its
+  # newest patch).
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version-file: .tool-versions
+          coverage: none
+          tools: composer
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: npm
+          cache-dependency-path: util/package-lock.json
+
+      - name: Set up go-task
+        uses: go-task/setup-task@v2
+
+      - name: Composer Cache
+        uses: gebruederheitz/actions/composer-cache@v1
+
+      - name: Run the linting suite
+        run: task lint

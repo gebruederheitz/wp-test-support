@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Includes johnpbloch/wordpress-core: a bump runs the test suites against
+  # the new WordPress version.
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
