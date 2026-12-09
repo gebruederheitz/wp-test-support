@@ -27,3 +27,20 @@ function wpts_third_party_notice(): void
 {
     trigger_error('Third-party notice', E_USER_NOTICE);
 }
+
+function wpts_third_party_runs(callable $callback): void
+{
+    $callback();
+}
+
+/**
+ * PHP raises the deprecation itself, without trigger_error(); from PHP 8.4,
+ * earlier versions ignore the attribute.
+ */
+#[\Deprecated('use something else', since: '1.0')]
+function wpts_third_party_attributed_deprecated_api(): void {}
+
+function wpts_third_party_calls_attributed_deprecated_api(): void
+{
+    wpts_third_party_attributed_deprecated_api();
+}

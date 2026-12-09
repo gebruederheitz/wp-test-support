@@ -31,6 +31,7 @@
     "require-dev": {
         "johnpbloch/wordpress-core": "7.1.*@stable",
         "phpstan/phpstan": "^2.3.7",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
         "szepeviktor/phpstan-wordpress": "^v2.0.4"
     },
     "suggest": {

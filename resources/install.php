@@ -32,7 +32,7 @@ use Gebruederheitz\WpTestSupport\Internal\Site;
         ErrorCollector::run(
             'Installing WordPress',
             static fn() => Installer::install($site),
-            $site->thirdPartyDirectories(),
+            $site->thirdPartyPaths(),
         );
         echo Installer::SUCCESS . "\n";
     } catch (Throwable $e) {

@@ -175,7 +175,7 @@ final class WordPress
                     ($config->afterLoad)();
                 }
             },
-            $site->thirdPartyDirectories(),
+            $site->thirdPartyPaths(),
         );
     }
 

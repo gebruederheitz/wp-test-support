@@ -22,17 +22,9 @@ final class DeprecationReportingTest extends TestCase
         'testPhpDeprecationInFirstPartyCode' => 'strlen(): Passing null',
         'testUserDeprecationInFirstPartyCode' =>
             'wpts: raised in first-party code',
-        // Our code calling deprecated third-party API.
+        // Our code calling deprecated third-party API directly.
         'testCallingDeprecatedThirdPartyApi' =>
             'wpts: deprecated API our code calls',
-        'testDeprecatedWordPressFunction' => 'Function get_page_by_title is',
-        'testDeprecatedWordPressArgument' =>
-            'Function get_the_author was called with an argument',
-        'testDeprecatedWordPressFile' => 'File registration-functions.php is',
-        'testDeprecatedWordPressClass' => 'Class WP_User_Search is',
-        'testDeprecatedWordPressConstructor' =>
-            'constructor method for WP_Widget class',
-        'testApplyingDeprecatedHook' => 'Hook wpts_hook_applied_here is',
     ];
 
     private const array IGNORED = [
@@ -40,10 +32,6 @@ final class DeprecationReportingTest extends TestCase
         'testPhpDeprecationInThirdPartyCode' => 'strtolower(): Passing null',
         'testThirdPartyCodeCallingDeprecatedThirdPartyApi' =>
             'wpts: deprecated API third-party code calls',
-        // Not attributable: when third-party code applies a deprecated hook,
-        // the callback hooked into it is not on the call stack.
-        'testHookingIntoDeprecatedHookThirdPartyApplies' =>
-            'Hook wpts_hook_applied_by_third_party is',
     ];
 
     public function testReportsOnlyDeprecationsOfOurOwnCodeOrItsCalls(): void
@@ -71,7 +59,7 @@ final class DeprecationReportingTest extends TestCase
         }
 
         $this->assertMatchesRegularExpression(
-            '/^Tests: 13, Assertions: 13, Deprecations: 10\.$/m',
+            '/^Tests: 6, Assertions: 6, Deprecations: 4\.$/m',
             $output,
         );
         $this->assertSame(1, $exitCode, $output);

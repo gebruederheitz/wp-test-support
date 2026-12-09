@@ -14,35 +14,26 @@
          displayDetailsOnTestsThatTriggerNotices="true"
          displayDetailsOnTestsThatTriggerWarnings="true"
 >
-    <!-- The unit suite has a configuration of its own, phpunit.unit.xml.dist:
-         this one loads WordPress in its bootstrap (see below). -->
     <testsuites>
+        <!-- No WordPress: logic of this package that runs before WordPress loads. -->
+        <testsuite name="unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
         <!-- Boots real WordPress through this package itself. -->
         <testsuite name="integration">
             <directory>tests/Integration</directory>
         </testsuite>
     </testsuites>
     <!-- Only deprecations we can act on fail the run: ones raised in our own
-         code (src, tests), and ones raised in third-party code that our code
-         calls, such as deprecated WordPress API. Ones WordPress core or other
-         third-party code raises from its own code (core on a newer PHP line)
-         are ignored. The deprecation triggers point PHPUnit past WordPress's
-         deprecation functions to the code that called the deprecated API;
-         PHPUnit only accepts them when they are declared once the bootstrap
-         has run, so the bootstrap loads WordPress. -->
+         code (src, tests), and ones raised in third-party code when our code
+         calls it directly (deprecated API). Ones third-party code raises from
+         its own code, such as WordPress core on a newer PHP line, are
+         ignored. Calls to deprecated WordPress API are left to PHPStan's
+         deprecation rules (.phpstan.neon). -->
     <source ignoreIndirectDeprecations="true">
         <include>
             <directory>src</directory>
             <directory>tests</directory>
         </include>
-        <deprecationTrigger>
-            <function>_deprecated_function</function>
-            <function>_deprecated_argument</function>
-            <function>_deprecated_hook</function>
-            <function>_deprecated_file</function>
-            <function>_deprecated_class</function>
-            <function>_deprecated_constructor</function>
-            <function>wp_trigger_error</function>
-        </deprecationTrigger>
     </source>
 </phpunit>

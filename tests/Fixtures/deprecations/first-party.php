@@ -17,3 +17,8 @@ function wpts_first_party_user_deprecation(): void
 {
     trigger_error('wpts: raised in first-party code', E_USER_DEPRECATED);
 }
+
+function wpts_first_party_calls_attributed_deprecated_api(): void
+{
+    wpts_third_party_attributed_deprecated_api();
+}

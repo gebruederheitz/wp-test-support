@@ -7,6 +7,7 @@ namespace Gebruederheitz\WpTestSupport\Tests\Unit;
 use Gebruederheitz\WpTestSupport\Exception\SetupFailed;
 use Gebruederheitz\WpTestSupport\Internal\ErrorCollector;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/third-party/code.php';
@@ -64,6 +65,12 @@ final class ErrorCollectorTest extends TestCase
             wpts_third_party_deprecated_api(...),
             'Deprecated: Deprecated third-party API in',
         ];
+        yield 'our code run by third-party code' => [
+            static fn() => wpts_third_party_runs(
+                wpts_first_party_user_deprecation(...),
+            ),
+            'Deprecated: wpts: raised in first-party code',
+        ];
         yield 'notice in third-party code' => [
             wpts_third_party_notice(...),
             'Notice: Third-party notice in',
@@ -82,6 +89,42 @@ final class ErrorCollectorTest extends TestCase
         $this->expectExceptionMessage($message);
 
         self::collect($raise, [self::THIRD_PARTY]);
+    }
+
+    #[RequiresPhp('>= 8.4.0')]
+    public function testIgnoresThirdPartyCodeCallingThirdPartyApiDeclaredDeprecated(): void
+    {
+        error_clear_last();
+
+        self::collect(wpts_third_party_calls_attributed_deprecated_api(...), [
+            self::THIRD_PARTY,
+        ]);
+
+        $this->assertNull(error_get_last(), 'Not passed on to PHP either');
+    }
+
+    #[RequiresPhp('>= 8.4.0')]
+    public function testReportsOurCodeCallingThirdPartyApiDeclaredDeprecated(): void
+    {
+        $this->expectException(SetupFailed::class);
+        $this->expectExceptionMessage(
+            'Deprecated: Function wpts_third_party_attributed_deprecated_api() is deprecated',
+        );
+
+        self::collect(wpts_first_party_calls_attributed_deprecated_api(...), [
+            self::THIRD_PARTY,
+        ]);
+    }
+
+    public function testTakesSingleFilesAsThirdParty(): void
+    {
+        error_clear_last();
+
+        self::collect(wpts_third_party_php_deprecation(...), [
+            self::THIRD_PARTY . '/code.php',
+        ]);
+
+        $this->assertNull(error_get_last(), 'Not passed on to PHP either');
     }
 
     public function testTreatsNoCodeAsThirdPartyByDefault(): void

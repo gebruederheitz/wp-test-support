@@ -55,17 +55,19 @@ final readonly class Site
     }
 
     /**
-     * Where third-party code lives: WordPress core, the SQLite integration
-     * and the Composer packages. Deprecations raised there from code there
-     * are not ours to fix.
+     * Where third-party code lives: WordPress core, the SQLite integration,
+     * its db.php drop-in (generated from the plugin's template) and the
+     * Composer packages. Deprecations raised there from code there are not
+     * ours to fix.
      *
-     * @return list<string>
+     * @return list<string> directories, and the drop-in file
      */
-    public function thirdPartyDirectories(): array
+    public function thirdPartyPaths(): array
     {
         return [
             $this->coreDirectory,
             $this->sqliteDirectory,
+            $this->contentDirectory . '/db.php',
             dirname($this->autoloader),
         ];
     }

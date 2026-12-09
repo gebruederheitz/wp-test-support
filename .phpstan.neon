@@ -12,3 +12,5 @@ parameters:
     - tests/Fixtures/third-party/code.php
 includes:
   - vendor/szepeviktor/phpstan-wordpress/extension.neon
+  # Calls to deprecated WordPress API, from the stubs' @deprecated tags.
+  - vendor/phpstan/phpstan-deprecation-rules/rules.neon
