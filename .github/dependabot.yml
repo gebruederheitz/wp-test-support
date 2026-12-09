@@ -1,7 +1,8 @@
 version: 2
 updates:
-  # Includes johnpbloch/wordpress-core: a bump runs the test suites against
-  # the new WordPress version.
+  # Includes johnpbloch/wordpress-core and the SQLite integration
+  # (wp-plugin/sqlite-database-integration, from the repository in
+  # composer.json): a bump runs the test suites against the new version.
   - package-ecosystem: composer
     directory: /
     schedule:

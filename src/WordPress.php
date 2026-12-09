@@ -116,7 +116,9 @@ final class WordPress
             $config->wordPressDirectory ??
                 self::env('WP_TEST_SUPPORT_WORDPRESS_DIR'),
         );
-        $sqlite = self::sqliteDirectory($config, $vendor);
+        $sqlite = SqliteIntegration::locate(
+            $config->sqliteDirectory ?? self::env('WP_TEST_SUPPORT_SQLITE_DIR'),
+        );
         $version = CoreLocator::version($core);
 
         self::removeStaleTempDirectories();
@@ -201,32 +203,6 @@ final class WordPress
                 Filesystem::remove($directory);
             }
         }
-    }
-
-    private static function sqliteDirectory(
-        Config $config,
-        string $vendor,
-    ): string {
-        $configured =
-            $config->sqliteDirectory ?? self::env('WP_TEST_SUPPORT_SQLITE_DIR');
-
-        if ($configured !== null) {
-            if (!SqliteIntegration::isPluginDirectory($configured)) {
-                throw new SetupFailed(
-                    sprintf(
-                        '%s is not the SQLite integration plugin (it needs %s).',
-                        $configured,
-                        implode(' and ', SqliteIntegration::REQUIRED_FILES),
-                    ),
-                );
-            }
-
-            return rtrim((string) realpath($configured), '/');
-        }
-
-        $cache = $config->cacheDirectory ?? $vendor . '/.cache/wp-test-support';
-
-        return (new SqliteIntegration($cache))->directory();
     }
 
     /**

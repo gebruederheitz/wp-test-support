@@ -29,11 +29,9 @@ final readonly class Config
      *     wp-settings.php. Only the plugin API is loaded: add_action() and add_filter() work,
      *     to act on hooks that fire while WordPress loads.
      * @param ?Closure(): void $afterLoad Runs once WordPress (and the admin includes) are loaded.
-     * @param ?string $sqliteDirectory An extracted copy of the SQLite integration plugin to use
-     *     instead of downloading the pinned release. Default: the environment variable
+     * @param ?string $sqliteDirectory A copy of the SQLite integration plugin to use instead of
+     *     the one Composer installed. Default: the environment variable
      *     WP_TEST_SUPPORT_SQLITE_DIR.
-     * @param ?string $cacheDirectory Where the downloaded SQLite integration is kept. Default:
-     *     .cache/wp-test-support in Composer's vendor directory.
      */
     public function __construct(
         public ?string $wordPressDirectory = null,
@@ -45,6 +43,5 @@ final readonly class Config
         public ?Closure $beforeLoad = null,
         public ?Closure $afterLoad = null,
         public ?string $sqliteDirectory = null,
-        public ?string $cacheDirectory = null,
     ) {}
 }

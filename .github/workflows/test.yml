@@ -18,7 +18,7 @@ jobs:
   # and against the minimum WordPress version this package supports.
   # Prebuilt PHP from setup-php, so no PHP is compiled here.
   test:
-    name: Test (PHP ${{ matrix.php }}, WordPress ${{ matrix.wordpress }}${{ matrix.phpunit == 'lowest' && ', lowest PHPUnit' || '' }}${{ matrix.canary && ', canary' || '' }})
+    name: Test (PHP ${{ matrix.php }}, WordPress ${{ matrix.wordpress }}${{ matrix.lowest && ', lowest PHPUnit and SQLite integration' || '' }}${{ matrix.canary && ', canary' || '' }})
     runs-on: ubuntu-latest
     # A canary may fail without failing the workflow.
     continue-on-error: ${{ matrix.canary }}
@@ -33,19 +33,21 @@ jobs:
         # other entry is the minimum WordPress version stated in the README;
         # change both together.
         wordpress: ['locked', '6.4']
-        # "locked": the PHPUnit in composer.lock. The include entry below adds
-        # the lowest release composer.json allows: its floor is the first one
-        # that classifies deprecations as DeprecationReportingTest expects.
-        phpunit: ['locked']
+        # false: PHPUnit and the SQLite integration as composer.lock pins
+        # them. The include entry below adds the lowest releases composer.json
+        # allows: PHPUnit's floor is the first release that classifies
+        # deprecations as DeprecationReportingTest expects, the plugin's is
+        # SqliteIntegration::MINIMUM_VERSION.
+        lowest: [false]
         canary: [false]
         include:
           - php: '8.3'
             wordpress: locked
-            phpunit: lowest
+            lowest: true
             canary: false
         # Canaries: PHP lines not supported yet, tested early without blocking.
         # Add one as an include entry, e.g. `- php: '8.7'` with
-        # `wordpress: locked`, `phpunit: locked` and `canary: true`.
+        # `wordpress: locked`, `lowest: false` and `canary: true`.
 
     steps:
       - name: Checkout code
@@ -64,22 +66,13 @@ jobs:
       - name: Composer Cache
         uses: gebruederheitz/actions/composer-cache@v1
 
-      # The SQLite integration the tests download, keyed on the file that
-      # pins its version and checksum. A cache of its own: the vendor cache
-      # above is saved by whichever job finishes first, lint included.
-      - name: SQLite integration cache
-        uses: actions/cache@v6
-        with:
-          path: vendor/.cache/wp-test-support
-          key: wp-test-support-sqlite-${{ hashFiles('src/Sqlite/SqliteIntegration.php') }}
-
       - name: Use WordPress ${{ matrix.wordpress }}
         if: matrix.wordpress != 'locked'
         run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
 
-      - name: Use the lowest PHPUnit
-        if: matrix.phpunit == 'lowest'
-        run: composer update --no-interaction --prefer-lowest --with-all-dependencies phpunit/phpunit
+      - name: Use the lowest PHPUnit and SQLite integration
+        if: matrix.lowest
+        run: composer update --no-interaction --prefer-lowest --with-all-dependencies phpunit/phpunit wp-plugin/sqlite-database-integration
 
       - name: Run the test suites
         run: task test
