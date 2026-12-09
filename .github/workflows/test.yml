@@ -99,7 +99,7 @@ jobs:
         with:
           node-version-file: .tool-versions
           cache: npm
-          cache-dependency-path: util/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Set up go-task
         uses: go-task/setup-task@v2

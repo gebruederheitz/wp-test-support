@@ -27,10 +27,11 @@ don't paste upstream scripts (e.g. `wp-setup.sh`) into them.
 ## Commands
 
 Tooling runs through [go-task](https://taskfile.dev) (`Taskfile.yaml`). Node and PHP versions are pinned in
-`.tool-versions` (asdf; resolved from `util/` too).
+`.tool-versions` (asdf). The Node tooling (prettier, release-it) lives at the repository root: `package.json`,
+`package-lock.json`, `.release-it.yaml`.
 
 ```bash
-task install    # composer install + npm install in util/
+task install    # composer install + npm install
 task test       # php -l, then the unit suite, then the integration suite (separate processes)
 task lint       # prettier check on src/, resources/, tests/ + phpstan
 task prettier   # prettier --write on the same paths
@@ -112,8 +113,8 @@ warnings and risky tests fail; deprecations only when first-party, see Architect
 ## Releases and commits
 
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `style:`, `test:`, `ci:`).
-- `task release` runs release-it from `util/` (config `util/.release-it.yaml`): it must run on `main`, asks for the
-  version, bumps `util/package.json`, commits, tags, **pushes** and opens a GitHub release in the browser. Only run it
+- `task release` runs release-it (config `.release-it.yaml`): it must run on `main`, asks for the version, bumps
+  `package.json`, commits, tags, **pushes** and opens a GitHub release in the browser. Only run it
   when the user asks for a release. Composer versions come from the git tags.
 - The SQLite integration is a peer dependency: consumers require it (README, Installation); this repository has it in
   `require-dev` from the WP Packages repository, and Dependabot bumps it. Raising the minimum plugin version means
