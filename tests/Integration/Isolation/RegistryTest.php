@@ -6,6 +6,7 @@ namespace Gebruederheitz\WpTestSupport\Tests\Integration\Isolation;
 
 use Gebruederheitz\WpTestSupport\TestCase;
 use PHPUnit\Framework\Attributes\Depends;
+use WP_Rewrite;
 
 /**
  * Registrations a library's code makes are undone after each test, whether
@@ -39,10 +40,7 @@ final class RegistryTest extends TestCase
         $this->assertFalse(
             registered_meta_key_exists('post', 'wpts_leak_meta'),
         );
-        $this->assertArrayNotHasKey(
-            'wpts-leak-sidebar',
-            $GLOBALS['wp_registered_sidebars'],
-        );
+        $this->assertNull(wp_get_sidebar('wpts-leak-sidebar'));
         $this->assertArrayNotHasKey(
             'wpts_leak_menu',
             get_registered_nav_menus(),
@@ -52,6 +50,7 @@ final class RegistryTest extends TestCase
         $this->assertFalse(
             get_role('administrator')?->has_cap('wpts_leak_cap'),
         );
+        $this->assertInstanceOf(WP_Rewrite::class, $GLOBALS['wp_rewrite']);
         $this->assertArrayNotHasKey(
             '^wpts-leak/?$',
             $GLOBALS['wp_rewrite']->extra_rules_top,

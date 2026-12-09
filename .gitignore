@@ -1,5 +1,5 @@
 /vendor/
 .idea/
-util/node_modules/
+/node_modules/
 .task
 .phpunit.cache/

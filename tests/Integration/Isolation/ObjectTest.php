@@ -6,6 +6,12 @@ namespace Gebruederheitz\WpTestSupport\Tests\Integration\Isolation;
 
 use Gebruederheitz\WpTestSupport\TestCase;
 use PHPUnit\Framework\Attributes\Depends;
+use WP;
+use WP_Query;
+use WP_Rewrite;
+use WP_Roles;
+use WP_Scripts;
+use wpdb;
 
 /**
  * Objects WordPress changes in place are put back in place: the next test
@@ -25,10 +31,17 @@ final class ObjectTest extends TestCase
     public function testChangesObjects(): void
     {
         foreach (
-            ['wp', 'wp_query', 'wp_scripts', 'wp_rewrite', 'wp_roles', 'wpdb']
-            as $name
+            [
+                'wp' => WP::class,
+                'wp_query' => WP_Query::class,
+                'wp_scripts' => WP_Scripts::class,
+                'wp_rewrite' => WP_Rewrite::class,
+                'wp_roles' => WP_Roles::class,
+                'wpdb' => wpdb::class,
+            ]
+            as $name => $class
         ) {
-            self::$objects[$name] = $GLOBALS[$name];
+            self::$objects[$name] = $this->globalObject($name, $class);
         }
 
         register_post_type('wpts_object', [
@@ -36,8 +49,11 @@ final class ObjectTest extends TestCase
             'query_var' => 'wpts_object',
         ]);
         register_taxonomy_for_object_type('category', 'page');
-        $GLOBALS['wp_query']->set('wpts', 'changed');
-        $GLOBALS['wpdb']->suppress_errors(true);
+        $this->globalObject('wp_query', WP_Query::class)->set(
+            'wpts',
+            'changed',
+        );
+        $this->globalObject('wpdb', wpdb::class)->suppress_errors(true);
         add_filter(
             'wp_theme_json_data_theme',
             static fn($data) => $data->update_with([
@@ -46,11 +62,14 @@ final class ObjectTest extends TestCase
             ]),
         );
 
-        $this->assertContains('wpts_object', $GLOBALS['wp']->public_query_vars);
+        $this->assertContains(
+            'wpts_object',
+            $this->globalObject('wp', WP::class)->public_query_vars,
+        );
         $this->assertTrue(is_object_in_taxonomy('page', 'category'));
         $this->assertSame(
             'yes',
-            wp_get_global_settings()['custom']['wptsLeak'] ?? null,
+            wp_get_global_settings(['custom', 'wptsLeak']),
         );
     }
 
@@ -67,20 +86,41 @@ final class ObjectTest extends TestCase
 
         $this->assertNotContains(
             'wpts_object',
-            $GLOBALS['wp']->public_query_vars,
+            $this->globalObject('wp', WP::class)->public_query_vars,
         );
         $this->assertFalse(is_object_in_taxonomy('page', 'category'));
-        $this->assertSame('', $GLOBALS['wp_query']->get('wpts'));
-        $this->assertFalse($GLOBALS['wpdb']->suppress_errors);
-        $this->assertArrayNotHasKey(
-            'wptsLeak',
-            wp_get_global_settings()['custom'] ?? [],
+        $this->assertSame(
+            '',
+            $this->globalObject('wp_query', WP_Query::class)->get('wpts'),
         );
+        $this->assertFalse(
+            $this->globalObject('wpdb', wpdb::class)->suppress_errors,
+        );
+        $custom = wp_get_global_settings(['custom']);
+        $this->assertIsArray($custom);
+        $this->assertArrayNotHasKey('wptsLeak', $custom);
         $this->assertArrayNotHasKey(
             'wptsLeak',
             \WP_Theme_JSON_Resolver::get_theme_data()->get_settings()[
                 'custom'
             ] ?? [],
         );
+    }
+
+    /**
+     * A global WordPress keeps an object in, checked to be of its class.
+     *
+     * @template T of object
+     *
+     * @param class-string<T> $class
+     *
+     * @return T
+     */
+    private function globalObject(string $name, string $class): object
+    {
+        $object = $GLOBALS[$name] ?? null;
+        $this->assertInstanceOf($class, $object, "\$$name is a $class");
+
+        return $object;
     }
 }

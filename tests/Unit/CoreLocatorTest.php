@@ -26,6 +26,7 @@ final class CoreLocatorTest extends TestCase
         mkdir($this->root . '/vendor/composer');
         mkdir($this->root . '/.wp/wordpress', 0777, true);
         touch($this->root . '/.wp/wordpress/wp-settings.php');
+        self::writeVersion($this->root . '/.wp/wordpress', '6.4');
     }
 
     #[After]
@@ -51,6 +52,41 @@ final class CoreLocatorTest extends TestCase
         $this->expectExceptionMessage('is not a WordPress core directory');
 
         CoreLocator::locate($this->root . '/vendor/johnpbloch/wordpress-core');
+    }
+
+    public function testRejectsAConfiguredCoreOlderThanTheMinimum(): void
+    {
+        self::writeVersion($this->root . '/.wp/wordpress', '6.3.5');
+
+        $this->expectException(SetupFailed::class);
+        $this->expectExceptionMessage(
+            'is version 6.3.5; wp-test-support needs 6.4 or later.',
+        );
+
+        CoreLocator::locate($this->root . '/.wp/wordpress');
+    }
+
+    public function testRejectsACoreWithoutAVersion(): void
+    {
+        unlink($this->root . '/.wp/wordpress/wp-includes/version.php');
+
+        $this->expectException(SetupFailed::class);
+        $this->expectExceptionMessage('is version unknown;');
+
+        CoreLocator::locate($this->root . '/.wp/wordpress');
+    }
+
+    public function testRejectsAnInstalledCoreOlderThanTheMinimum(): void
+    {
+        self::writeVersion($this->root . '/.wp/wordpress', '6.3.5');
+
+        $this->expectException(SetupFailed::class);
+        $this->expectExceptionMessage('is version 6.3.5;');
+
+        CoreLocator::locate(
+            null,
+            fn(string $package): string => $this->root . '/.wp/wordpress',
+        );
     }
 
     public function testFollowsTheInstallPathComposerReports(): void
@@ -81,5 +117,15 @@ final class CoreLocatorTest extends TestCase
     public function testFindsTheCoreThisPackageIsDevelopedWith(): void
     {
         $this->assertFileExists(CoreLocator::locate(null) . 'wp-settings.php');
+    }
+
+    /** wp-includes/version.php as core has it: $wp_version, read without loading core. */
+    private static function writeVersion(string $core, string $version): void
+    {
+        @mkdir($core . '/wp-includes', 0777, true);
+        file_put_contents(
+            $core . '/wp-includes/version.php',
+            "<?php\n\$wp_version = '{$version}';\n",
+        );
     }
 }

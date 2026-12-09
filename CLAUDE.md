@@ -27,20 +27,27 @@ don't paste upstream scripts (e.g. `wp-setup.sh`) into them.
 ## Commands
 
 Tooling runs through [go-task](https://taskfile.dev) (`Taskfile.yaml`). Node and PHP versions are pinned in
-`.tool-versions` (asdf; resolved from `util/` too).
+`.tool-versions` (asdf). The Node tooling (prettier, release-it) lives at the repository root: `package.json`,
+`package-lock.json`, `.release-it.yaml`.
 
 ```bash
-task install    # composer install + npm install in util/
+task install    # composer install + npm install
 task test       # php -l, then the unit suite, then the integration suite (separate processes)
-task lint       # prettier check on src/, resources/, tests/ + phpstan
+task lint       # prettier check on src/, resources/, tests/ + phpstan (level and paths in .phpstan.neon)
 task prettier   # prettier --write on the same paths
 task release    # lint, then release-it (see Releases)
 vendor/bin/phpunit --testsuite integration --filter BlockTest
 WP_TEST_SUPPORT_WORDPRESS_DIR=/path/to/other/core vendor/bin/phpunit --testsuite integration  # another WordPress
 ```
 
+PHPStan runs without a baseline. Where WordPress hands over `mixed` (globals, untyped returns), narrow it with real checks
+or test assertions; a `@phpstan-ignore` needs an identifier and a reason, and only where typing would change behaviour.
+
 CI (`.github/workflows/test.yml`) runs `task test` on every supported PHP line × {WordPress in `composer.lock`,
-the minimum WordPress version}, and `task lint` on the versions in `.tool-versions`.
+the minimum WordPress version}, and `task lint` on the versions in `.tool-versions`. The lock follows the latest
+WordPress release (`require-dev` has no upper bound, Dependabot proposes each release); the minimum is the `conflict`
+entry for `johnpbloch/wordpress-core` (and `CoreLocator::MINIMUM_VERSION` for a configured core), tested by the
+minimum-version matrix entry and CI's lowest row; the comment on that matrix entry lists every place it is written.
 
 ## PHP versions
 
@@ -112,8 +119,8 @@ warnings and risky tests fail; deprecations only when first-party, see Architect
 ## Releases and commits
 
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `style:`, `test:`, `ci:`).
-- `task release` runs release-it from `util/` (config `util/.release-it.yaml`): it must run on `main`, asks for the
-  version, bumps `util/package.json`, commits, tags, **pushes** and opens a GitHub release in the browser. Only run it
+- `task release` runs release-it (config `.release-it.yaml`): it must run on `main`, asks for the version, bumps
+  `package.json`, commits, tags, **pushes** and opens a GitHub release in the browser. Only run it
   when the user asks for a release. Composer versions come from the git tags.
 - The SQLite integration is a peer dependency: consumers require it (README, Installation); this repository has it in
   `require-dev` from the WP Packages repository, and Dependabot bumps it. Raising the minimum plugin version means

@@ -1,9 +1,15 @@
 version: 2
 updates:
-  # Includes johnpbloch/wordpress-core and the SQLite integration
-  # (wp-plugin/sqlite-database-integration, from the repository in
-  # composer.json): a bump runs the test suites against the new version.
+  # Includes johnpbloch/wordpress-core, whose require-dev constraint has no
+  # upper bound, so each new WordPress release arrives as a PR, and the SQLite
+  # integration (wp-plugin/sqlite-database-integration, from the repository
+  # in composer.json): a bump runs the test suites against the new version.
   - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+  # The Node tooling at the root: prettier, its PHP plugin, release-it.
+  - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly

@@ -103,6 +103,7 @@ final class WordPress
     {
         $mail = $GLOBALS[self::SENT_MAIL_GLOBAL] ?? [];
 
+        // @phpstan-ignore return.type (Site::recordMail() stores the arguments of pre_wp_mail as WordPress passes them. WordPress documents this shape but doesn't check it, and checking it here would drop or change mail that tests should see.)
         return is_array($mail) ? array_values($mail) : [];
     }
 

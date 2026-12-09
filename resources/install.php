@@ -39,4 +39,4 @@ use Gebruederheitz\WpTestSupport\Internal\Site;
         fwrite(STDERR, $e->getMessage() . "\n");
         exit(1);
     }
-})($argv);
+})($argv ?? []);
