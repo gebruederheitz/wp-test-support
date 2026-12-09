@@ -31,9 +31,11 @@ jobs:
         # changing require.php and config.platform.php in composer.json as well.
         php: ['8.3', '8.4', '8.5', '8.6']
         # "locked": the version in composer.lock (Dependabot bumps it to each
-        # new release). The other entry is the minimum WordPress version, as
-        # the conflict entry in composer.json states it, in its latest patch
-        # release; change both together.
+        # new release). The other entry is the minimum WordPress version, in
+        # its latest patch release. Raising the minimum moves it in all of
+        # these places together: this entry; in composer.json, the conflict
+        # entry and the require-dev lower bound; CoreLocator::MINIMUM_VERSION;
+        # the README's Requirements, CI example and WordPress versions.
         wordpress: ['locked', '6.4']
         # false: WordPress, PHPUnit and the SQLite integration as composer.lock
         # pins them. The include entry below adds the lowest releases

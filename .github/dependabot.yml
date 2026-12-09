@@ -8,6 +8,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # The Node tooling at the root: prettier, its PHP plugin, release-it.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:

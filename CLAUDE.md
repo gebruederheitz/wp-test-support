@@ -46,7 +46,8 @@ or test assertions; a `@phpstan-ignore` needs an identifier and a reason, and on
 CI (`.github/workflows/test.yml`) runs `task test` on every supported PHP line × {WordPress in `composer.lock`,
 the minimum WordPress version}, and `task lint` on the versions in `.tool-versions`. The lock follows the latest
 WordPress release (`require-dev` has no upper bound, Dependabot proposes each release); the minimum is the `conflict`
-entry for `johnpbloch/wordpress-core`, tested by the '6.4' matrix entry and CI's lowest row.
+entry for `johnpbloch/wordpress-core` (and `CoreLocator::MINIMUM_VERSION` for a configured core), tested by the
+minimum-version matrix entry and CI's lowest row; the comment on that matrix entry lists every place it is written.
 
 ## PHP versions
 
