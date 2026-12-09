@@ -19,6 +19,13 @@ final class CoreLocator
     public const string PACKAGE = 'johnpbloch/wordpress-core';
 
     /**
+     * The oldest WordPress the package supports (and the SQLite integration
+     * requires). Matches the conflict entry in composer.json, which covers
+     * Composer installs; this covers a configured core directory too.
+     */
+    public const string MINIMUM_VERSION = '6.4';
+
+    /**
      * @param ?string $configured Config::$wordPressDirectory or the environment variable
      * @param ?callable(string): ?string $installPath Composer's install path of a package; for tests
      */
@@ -36,7 +43,7 @@ final class CoreLocator
                 );
             }
 
-            return self::normalise($configured);
+            return self::checked(self::normalise($configured));
         }
 
         $installPath ??= self::composerInstallPath(...);
@@ -44,7 +51,7 @@ final class CoreLocator
         $path = $installPath(self::PACKAGE);
 
         if ($path !== null && self::isCore($path)) {
-            return self::normalise($path);
+            return self::checked(self::normalise($path));
         }
 
         throw new SetupFailed(
@@ -71,6 +78,27 @@ final class CoreLocator
             : null;
 
         return is_string($version) ? $version : 'unknown';
+    }
+
+    private static function checked(string $coreDirectory): string
+    {
+        $version = self::version($coreDirectory);
+
+        if (
+            $version === 'unknown' ||
+            version_compare($version, self::MINIMUM_VERSION, '<')
+        ) {
+            throw new SetupFailed(
+                sprintf(
+                    'The WordPress core in %s is version %s; wp-test-support needs %s or later.',
+                    $coreDirectory,
+                    $version,
+                    self::MINIMUM_VERSION,
+                ),
+            );
+        }
+
+        return $coreDirectory;
     }
 
     private static function isCore(string $path): bool
