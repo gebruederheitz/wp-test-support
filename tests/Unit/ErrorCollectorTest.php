@@ -65,6 +65,10 @@ final class ErrorCollectorTest extends TestCase
             wpts_third_party_deprecated_api(...),
             'Deprecated: Deprecated third-party API in',
         ];
+        yield 'the same, raised with user_error()' => [
+            wpts_third_party_api_deprecated_with_user_error(...),
+            'Deprecated: Deprecated through the alias in',
+        ];
         yield 'our code run by third-party code' => [
             static fn() => wpts_third_party_runs(
                 wpts_first_party_user_deprecation(...),

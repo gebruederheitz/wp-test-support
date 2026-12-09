@@ -23,6 +23,11 @@ function wpts_third_party_deprecated_api(): void
     trigger_error('Deprecated third-party API', E_USER_DEPRECATED);
 }
 
+function wpts_third_party_api_deprecated_with_user_error(): void
+{
+    user_error('Deprecated through the alias', E_USER_DEPRECATED);
+}
+
 function wpts_third_party_notice(): void
 {
     trigger_error('Third-party notice', E_USER_NOTICE);
