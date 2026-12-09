@@ -138,7 +138,9 @@ The package takes a snapshot before each test (before `setUp()`) and restores it
 - **The database:** each test runs in a transaction that is rolled back, and the object cache and the theme.json
   and style engine caches are flushed. If the code under test commits the transaction (its own `START TRANSACTION`
   or `COMMIT`), the test fails, because its writes would stay for the tests after it. Override `isolatesDatabase()`
-  to return `false` for a test class that must commit, and clean up in it yourself.
+  to return `false` for a test class that must commit, and clean up in it yourself. To detect such a commit, each
+  test's transaction holds an extra row in the options table (`_wp_test_support_transaction`, not autoloaded); a
+  test that counts or lists option rows sees it.
 - **Globals:** every global is put back to its value before the test, and globals the test created are removed
   (superglobals stay). That covers the current user, admin menus, post types, taxonomies, meta, sidebars, menus,
   image sizes, theme features, shortcodes, the Settings API, `$_GET`, `$_POST` and the rest of the request.
@@ -147,8 +149,8 @@ The package takes a snapshot before each test (before `setUp()`) and restores it
   (query vars), the main query, interactivity, widgets, embeds, the locale, the text domain registry; post type and
   taxonomy objects; `$wpdb`'s error display settings.
 - **Registries kept in singletons:** block types, block styles, patterns, pattern categories, block bindings,
-  block templates, block supports, font collections, icons and abilities, whether a test added, removed or replaced
-  entries.
+  block templates, block supports, font collections, icons, abilities and loaded translation files, whether a test
+  added, removed or replaced entries.
 - **REST:** each test starts without a REST server, so the first `rest_get_server()` or `rest_do_request()` in a
   test fires `rest_api_init` and registers that test's routes.
 - **Mail:** `WordPress::sentMail()` lists the mail of the current test only.
@@ -163,8 +165,9 @@ inside the object are not. Not reset:
 - singletons of your own. One that adds hooks in its constructor loses them after the first test, while the
   instance lives on. Reset it in `tearDown()` (`resetInstance()` with `gebruederheitz/simple-singleton` 2.x), so
   the next test builds a new one;
-- globals set by a file a test loads with `require_once`: they are removed after that test, and the file isn't
-  loaded again. Load such files in `Config::$afterLoad` (a few core files that do this are handled);
+- globals set and hooks added by a file a test loads with `require_once`: they are removed after that test, and the
+  file isn't loaded again, while its functions stay defined. Load such files with `admin: true` (for the admin
+  includes) or in `Config::$afterLoad` (a few core files that set globals this way are handled);
 - state created in `setUpBeforeClass()`, which runs before the first snapshot and becomes part of it for that class
   and every class after it;
 - the active theme: switching themes in a test isn't fully undone, because WordPress caches theme lookups in static

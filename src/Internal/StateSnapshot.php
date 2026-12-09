@@ -93,6 +93,8 @@ final class StateSnapshot
         'WP_Icon_Collections_Registry',
         'WP_Abilities_Registry',
         'WP_Ability_Categories_Registry',
+        // Loaded translation files (WordPress 6.5+), besides $l10n.
+        'WP_Translation_Controller',
     ];
 
     /** The option written inside each test's transaction, which must not survive it. */

@@ -74,7 +74,7 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
   (an un-restored snapshot is restored before the next is taken): cloned `WP_Hook`s; every global by value, with
   globals added during the test unset (superglobals and a few `require_once`-created core globals excepted); the
   objects WordPress changes in place restored in place through `Internal\ObjectState` (bound closures reading and
-  writing all properties); post type and taxonomy objects copied; core singleton registries restored wholesale
+  writing all properties); post type and taxonomy objects copied; core singleton registries (incl. `WP_Translation_Controller`) restored wholesale
   (ones created during the test dropped); `$wp_rest_server` dropped at the start of each test; and a database
   transaction with a sentinel row that must not survive the rollback. Restore order: hooks, globals, objects, then
   the rollback through the snapshot's `$wpdb`, cache flushes, singletons; every step runs, the first failure is
