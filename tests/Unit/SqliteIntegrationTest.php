@@ -5,197 +5,155 @@ declare(strict_types=1);
 namespace Gebruederheitz\WpTestSupport\Tests\Unit;
 
 use Gebruederheitz\WpTestSupport\Exception\SetupFailed;
-use Gebruederheitz\WpTestSupport\Sqlite\SqliteIntegration;
 use Gebruederheitz\WpTestSupport\Internal\Filesystem;
+use Gebruederheitz\WpTestSupport\Sqlite\SqliteIntegration;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\TestCase;
-use ZipArchive;
 
 final class SqliteIntegrationTest extends TestCase
 {
-    private string $cache;
+    private string $directory;
 
     #[Before]
-    public function createCache(): void
+    public function createDirectory(): void
     {
-        $this->cache =
+        $this->directory =
             sys_get_temp_dir() .
             '/wp-test-support-unit-' .
             bin2hex(random_bytes(6));
     }
 
     #[After]
-    public function removeCache(): void
+    public function removeDirectory(): void
     {
-        Filesystem::remove($this->cache);
+        Filesystem::remove($this->directory);
     }
 
-    public function testDownloadsVerifiesAndExtractsThePinnedRelease(): void
+    public function testUsesTheConfiguredDirectory(): void
     {
-        $archive = self::archive();
-        $requested = [];
-        $integration = new SqliteIntegration(
-            $this->cache,
-            '9.9.9',
-            hash('sha256', $archive),
-            static function (string $url) use ($archive, &$requested): string {
-                $requested[] = $url;
-
-                return $archive;
-            },
-        );
-
-        $directory = $integration->directory();
+        $plugin = $this->plugin('configured', '3.1.0');
 
         $this->assertSame(
-            $this->cache . '/sqlite-database-integration-9.9.9',
-            $directory,
-        );
-        $this->assertFileExists($directory . '/wp-includes/sqlite/db.php');
-        $this->assertSame(
-            [
-                'https://github.com/WordPress/sqlite-database-integration/releases/download/v9.9.9/plugin-sqlite-database-integration.zip',
-            ],
-            $requested,
-        );
-        $this->assertSame(
-            ['sqlite-database-integration-9.9.9'],
-            array_values(
-                array_diff((array) scandir($this->cache), ['.', '..']),
-            ),
-            'Leaves nothing else in the cache',
-        );
-    }
-
-    public function testUsesTheCacheWithoutDownloadingAgain(): void
-    {
-        $archive = self::archive();
-        $downloads = 0;
-        $download = static function () use ($archive, &$downloads): string {
-            $downloads++;
-
-            return $archive;
-        };
-
-        (new SqliteIntegration(
-            $this->cache,
-            '9.9.9',
-            hash('sha256', $archive),
-            $download,
-        ))->directory();
-        (new SqliteIntegration(
-            $this->cache,
-            '9.9.9',
-            hash('sha256', $archive),
-            $download,
-        ))->directory();
-
-        $this->assertSame(1, $downloads);
-    }
-
-    public function testRemovesReleasesPinnedEarlier(): void
-    {
-        mkdir(
-            $this->cache . '/sqlite-database-integration-1.0.0/wp-includes',
-            0777,
-            true,
-        );
-        $archive = self::archive();
-
-        (new SqliteIntegration(
-            $this->cache,
-            '9.9.9',
-            hash('sha256', $archive),
-            static fn(): string => $archive,
-        ))->directory();
-
-        $this->assertSame(
-            ['sqlite-database-integration-9.9.9'],
-            array_values(
-                array_diff((array) scandir($this->cache), ['.', '..']),
+            $plugin,
+            SqliteIntegration::locate(
+                $plugin . '/',
+                static fn(): ?string => throw new \LogicException(
+                    'Composer is not asked',
+                ),
             ),
         );
     }
 
-    public function testRejectsAnArchiveWithTheWrongChecksumAndCachesNothing(): void
+    public function testRejectsAConfiguredDirectoryWithoutThePlugin(): void
     {
-        $integration = new SqliteIntegration(
-            $this->cache,
-            '9.9.9',
-            str_repeat('0', 64),
-            static fn(): string => self::archive(),
-        );
-
-        try {
-            $integration->directory();
-            $this->fail('Expected SetupFailed');
-        } catch (SetupFailed $e) {
-            $this->assertStringContainsString(
-                'expected ' . str_repeat('0', 64),
-                $e->getMessage(),
-            );
-            $this->assertStringContainsString(
-                'WP_TEST_SUPPORT_SQLITE_DIR',
-                $e->getMessage(),
-            );
-        }
-
-        $this->assertDirectoryDoesNotExist(
-            $this->cache . '/sqlite-database-integration-9.9.9',
-        );
-    }
-
-    public function testRejectsAnArchiveWithoutThePlugin(): void
-    {
-        $archive = self::archive('something-else');
-        $integration = new SqliteIntegration(
-            $this->cache,
-            '9.9.9',
-            hash('sha256', $archive),
-            static fn(): string => $archive,
-        );
+        mkdir($this->directory, 0777, true);
 
         $this->expectException(SetupFailed::class);
         $this->expectExceptionMessage(
-            'lacks plugin-sqlite-database-integration/db.copy or wp-includes/sqlite/db.php',
+            'is not the SQLite integration plugin (it needs db.copy, load.php, wp-includes/sqlite/db.php)',
         );
 
-        try {
-            $integration->directory();
-        } finally {
-            $this->assertSame(
-                [],
-                array_values(
-                    array_diff((array) scandir($this->cache), ['.', '..']),
-                ),
-            );
-        }
+        SqliteIntegration::locate($this->directory);
     }
 
-    public function testPassesDownloadFailuresOn(): void
+    public function testFollowsTheInstallPathComposerReportsForWpPackagesFirst(): void
     {
-        $integration = new SqliteIntegration(
-            $this->cache,
-            '9.9.9',
-            str_repeat('0', 64),
-            static function (): string {
-                throw new SetupFailed('offline');
-            },
+        $wpPackages = $this->plugin('wp-packages', '3.2.0');
+        $wpackagist = $this->plugin('wpackagist', '3.2.0');
+        $paths = [
+            'wp-plugin/sqlite-database-integration' => $wpPackages,
+            'wpackagist-plugin/sqlite-database-integration' => $wpackagist,
+        ];
+
+        $this->assertSame(
+            $wpPackages,
+            SqliteIntegration::locate(
+                null,
+                static fn(string $package): ?string => $paths[$package] ?? null,
+            ),
+        );
+    }
+
+    public function testFollowsTheInstallPathComposerReportsForWpackagist(): void
+    {
+        $wpackagist = $this->plugin('wpackagist', '3.2.0');
+
+        $this->assertSame(
+            $wpackagist,
+            SqliteIntegration::locate(
+                null,
+                static fn(string $package): ?string => $package ===
+                'wpackagist-plugin/sqlite-database-integration'
+                    ? $wpackagist
+                    : null,
+            ),
+        );
+    }
+
+    public function testExplainsWhatToAddToComposerJsonWhenNothingIsInstalled(): void
+    {
+        $this->expectException(SetupFailed::class);
+        $this->expectExceptionMessage(
+            '{"type": "composer", "url": "https://repo.wp-packages.org"}',
+        );
+        $this->expectExceptionMessage(
+            '{"vendor/wp-plugins/{$name}/": ["wp-plugin/sqlite-database-integration"]}',
+        );
+        $this->expectExceptionMessage(
+            'composer require --dev wp-plugin/sqlite-database-integration',
         );
 
-        $this->expectExceptionMessage('offline');
-        $integration->directory();
+        SqliteIntegration::locate(null, static fn(): ?string => null);
+    }
+
+    public function testRejectsAReleaseOlderThanTheMinimum(): void
+    {
+        $plugin = $this->plugin('old', '3.0.2');
+
+        $this->expectException(SetupFailed::class);
+        $this->expectExceptionMessage(
+            'is version 3.0.2; wp-test-support needs 3.1.0 or later.',
+        );
+
+        SqliteIntegration::locate(
+            null,
+            static fn(string $package): string => $plugin,
+        );
+    }
+
+    public function testRejectsAPluginWithoutAVersion(): void
+    {
+        $plugin = $this->plugin('unversioned', null);
+
+        $this->expectException(SetupFailed::class);
+        $this->expectExceptionMessage('is version unknown;');
+
+        SqliteIntegration::locate($plugin);
+    }
+
+    public function testFindsThePluginThisPackageIsDevelopedWith(): void
+    {
+        $plugin = SqliteIntegration::locate(null);
+
+        $this->assertFileExists($plugin . '/wp-includes/sqlite/db.php');
+        $this->assertTrue(
+            version_compare(
+                (string) SqliteIntegration::version($plugin),
+                SqliteIntegration::MINIMUM_VERSION,
+                '>=',
+            ),
+        );
     }
 
     public function testWritesTheDropInFromThePluginsTemplate(): void
     {
-        $plugin = $this->cache . "/plugin's copy";
+        $plugin = $this->directory . "/plugin's copy";
         mkdir($plugin, 0777, true);
         file_put_contents($plugin . '/db.copy', self::TEMPLATE);
 
-        SqliteIntegration::writeDropIn($plugin, $this->cache . '/db.php');
-        $dropIn = (string) file_get_contents($this->cache . '/db.php');
+        SqliteIntegration::writeDropIn($plugin, $this->directory . '/db.php');
+        $dropIn = (string) file_get_contents($this->directory . '/db.php');
 
         $this->assertStringStartsWith(
             "<?php\n// Generated from db.copy by gebruederheitz/wp-test-support.\n",
@@ -204,40 +162,47 @@ final class SqliteIntegrationTest extends TestCase
         $this->assertStringNotContainsString('{SQLITE_', $dropIn);
         $this->assertSame(
             [$plugin, "plugin's copy/load.php"],
-            include $this->cache . '/db.php',
+            include $this->directory . '/db.php',
             'Placeholders filled in, quotes escaped',
         );
     }
 
     public function testRefusesATemplateWithoutThePlaceholders(): void
     {
-        mkdir($this->cache, 0777, true);
-        file_put_contents($this->cache . '/db.copy', "<?php\nreturn [];\n");
+        mkdir($this->directory, 0777, true);
+        file_put_contents($this->directory . '/db.copy', "<?php\nreturn [];\n");
 
         $this->expectException(SetupFailed::class);
         $this->expectExceptionMessage(
             'has no {SQLITE_IMPLEMENTATION_FOLDER_PATH} placeholder',
         );
 
-        SqliteIntegration::writeDropIn($this->cache, $this->cache . '/db.php');
+        SqliteIntegration::writeDropIn(
+            $this->directory,
+            $this->directory . '/db.php',
+        );
     }
 
     /** Stands in for the plugin's db.copy: just its two placeholders. */
     private const string TEMPLATE = "<?php\nreturn ['{SQLITE_IMPLEMENTATION_FOLDER_PATH}', '{SQLITE_PLUGIN}'];\n";
 
-    private static function archive(
-        string $root = 'plugin-sqlite-database-integration',
-    ): string {
-        $file = tempnam(sys_get_temp_dir(), 'wpts');
-        $zip = new ZipArchive();
-        $zip->open($file, ZipArchive::OVERWRITE);
-        $zip->addFromString($root . '/wp-includes/sqlite/db.php', "<?php\n");
-        $zip->addFromString($root . '/load.php', "<?php\n");
-        $zip->addFromString($root . '/db.copy', self::TEMPLATE);
-        $zip->close();
-        $archive = (string) file_get_contents($file);
-        unlink($file);
+    /**
+     * A stand-in for the plugin: the files the package looks for, with the
+     * header of the plugin's load.php.
+     */
+    private function plugin(string $name, ?string $version): string
+    {
+        $directory = $this->directory . '/' . $name;
+        mkdir($directory . '/wp-includes/sqlite', 0777, true);
+        file_put_contents($directory . '/db.copy', self::TEMPLATE);
+        file_put_contents($directory . '/wp-includes/sqlite/db.php', "<?php\n");
+        file_put_contents(
+            $directory . '/load.php',
+            "<?php\n/**\n * Plugin Name: SQLite Database Integration\n" .
+                ($version === null ? '' : " * Version: {$version}\n") .
+                " */\n",
+        );
 
-        return $archive;
+        return (string) realpath($directory);
     }
 }

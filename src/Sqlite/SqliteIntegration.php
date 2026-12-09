@@ -4,53 +4,99 @@ declare(strict_types=1);
 
 namespace Gebruederheitz\WpTestSupport\Sqlite;
 
-use Closure;
+use Composer\InstalledVersions;
 use Gebruederheitz\WpTestSupport\Exception\SetupFailed;
-use Gebruederheitz\WpTestSupport\Internal\Filesystem;
-use ZipArchive;
 
 /**
- * Provides the official SQLite integration for WordPress
- * (WordPress/sqlite-database-integration): a release pinned here, downloaded
- * once into a cache directory and verified against its SHA-256 checksum.
+ * Finds the official SQLite integration for WordPress
+ * (WordPress/sqlite-database-integration), which the project requires
+ * through Composer as it requires WordPress core, and checks its version.
  */
-final readonly class SqliteIntegration
+final class SqliteIntegration
 {
-    /** The pinned release. Bump VERSION and SHA256 together. */
-    public const string VERSION = '3.2.0';
-
-    /** SHA-256 of the release asset, as GitHub lists it for the release. */
-    public const string SHA256 = '1946c4d571ac1d09d1a7216ac5e6b45fd8c056cdd9afbc52405d0107cc126310';
-
-    private const string URL = 'https://github.com/WordPress/sqlite-database-integration/releases/download/v%s/plugin-sqlite-database-integration.zip';
-
-    /** The directory at the archive's top level. */
-    private const string ARCHIVE_ROOT = 'plugin-sqlite-database-integration';
-
-    /** @var Closure(string): string */
-    private Closure $download;
+    /**
+     * The Composer packages of the plugin, looked up in this order: from WP
+     * Packages (repo.wp-packages.org) and from WPackagist.
+     */
+    public const array PACKAGES = [
+        'wp-plugin/sqlite-database-integration',
+        'wpackagist-plugin/sqlite-database-integration',
+    ];
 
     /**
-     * @param ?Closure(string): string $download Fetches a URL and returns the body; for tests.
+     * The oldest release that works: the first that takes the database file
+     * from DB_PATH. Matches the conflict entries in composer.json.
      */
-    public function __construct(
-        private string $cacheDirectory,
-        private string $version = self::VERSION,
-        private string $sha256 = self::SHA256,
-        ?Closure $download = null,
-    ) {
-        $this->download = $download ?? self::httpGet(...);
-    }
+    public const string MINIMUM_VERSION = '3.1.0';
 
     /** The files of the plugin that the tests use. */
     public const array REQUIRED_FILES = [
         'db.copy',
+        'load.php',
         'wp-includes/sqlite/db.php',
     ];
 
     /**
-     * Whether a directory holds the plugin: its drop-in template and its
-     * database integration.
+     * The plugin directory: the configured one, or the one Composer
+     * installed the plugin into (wherever its installer put it).
+     *
+     * @param ?string $configured Config::$sqliteDirectory or the environment variable
+     * @param ?callable(string): ?string $installPath Composer's install path of a package; for tests
+     */
+    public static function locate(
+        ?string $configured,
+        ?callable $installPath = null,
+    ): string {
+        if ($configured !== null) {
+            return self::checked($configured);
+        }
+
+        $installPath ??= self::composerInstallPath(...);
+
+        foreach (self::PACKAGES as $package) {
+            $path = $installPath($package);
+
+            if ($path !== null) {
+                return self::checked($path);
+            }
+        }
+
+        throw new SetupFailed(
+            sprintf(
+                'The SQLite integration plugin was not found. Require it as a dev dependency, as WordPress core ' .
+                    '(see Installation in the README of gebruederheitz/wp-test-support). In composer.json: ' .
+                    'add {"type": "composer", "url": "https://repo.wp-packages.org", "only": ["wp-plugin/*"]} to "repositories", ' .
+                    'set config.allow-plugins."composer/installers" to true, and set extra.installer-paths to ' .
+                    '{"vendor/wp-plugins/{$name}/": ["%1$s"]}, so the plugin doesn\'t go into wp-content/ in your project. ' .
+                    'Then run composer require --dev %1$s. ' .
+                    'Or point Config::$sqliteDirectory or the environment variable WP_TEST_SUPPORT_SQLITE_DIR at a copy of the plugin.',
+                self::PACKAGES[0],
+            ),
+        );
+    }
+
+    /**
+     * The plugin's version, from the header of load.php; null if there is
+     * none.
+     */
+    public static function version(string $directory): ?string
+    {
+        $header = @file_get_contents($directory . '/load.php', length: 8192);
+
+        if (
+            !is_string($header) ||
+            preg_match('/^[ \t\/*#@]*Version:\s*(\S+)/mi', $header, $match) !==
+                1
+        ) {
+            return null;
+        }
+
+        return $match[1];
+    }
+
+    /**
+     * Whether a directory holds the plugin: its drop-in template, its main
+     * file and its database integration.
      */
     public static function isPluginDirectory(string $directory): bool
     {
@@ -125,151 +171,43 @@ final readonly class SqliteIntegration
         }
     }
 
-    /**
-     * The extracted plugin directory, downloaded first if it isn't cached.
-     */
-    public function directory(): string
+    private static function checked(string $directory): string
     {
-        $target =
-            $this->cacheDirectory .
-            '/sqlite-database-integration-' .
-            $this->version;
-
-        if (self::isPluginDirectory($target)) {
-            return $target;
-        }
-
-        $url = sprintf(self::URL, $this->version);
-        $archive = ($this->download)($url);
-        $actual = hash('sha256', $archive);
-
-        if (!hash_equals($this->sha256, $actual)) {
+        if (!self::isPluginDirectory($directory)) {
             throw new SetupFailed(
                 sprintf(
-                    "The SQLite integration %s downloaded from %s has the SHA-256 checksum %s, expected %s.\n" .
-                        'Nothing was cached. %s',
-                    $this->version,
-                    $url,
-                    $actual,
-                    $this->sha256,
-                    self::OFFLINE_HINT,
+                    '%s is not the SQLite integration plugin (it needs %s).',
+                    $directory,
+                    implode(', ', self::REQUIRED_FILES),
                 ),
             );
         }
 
-        $this->extract($archive, $target);
+        $version = self::version($directory);
 
-        return $target;
-    }
-
-    public const string OFFLINE_HINT =
-        'PHP downloads without HTTPS_PROXY. To use a copy of the plugin that is already on disk ' .
-        '(offline, or behind a proxy), point the environment variable ' .
-        'WP_TEST_SUPPORT_SQLITE_DIR or Config::$sqliteDirectory at its directory.';
-
-    /**
-     * Extracts into a temporary directory and renames it into place, so a
-     * run that's interrupted, or one running in parallel, never sees a half
-     * extracted plugin.
-     */
-    private function extract(string $archive, string $target): void
-    {
         if (
-            !is_dir($this->cacheDirectory) &&
-            !@mkdir($this->cacheDirectory, 0777, true) &&
-            !is_dir($this->cacheDirectory)
+            $version === null ||
+            version_compare($version, self::MINIMUM_VERSION, '<')
         ) {
             throw new SetupFailed(
                 sprintf(
-                    'Could not create the cache directory %s.',
-                    $this->cacheDirectory,
+                    'The SQLite integration in %s is version %s; wp-test-support needs %s or later.',
+                    $directory,
+                    $version ?? 'unknown',
+                    self::MINIMUM_VERSION,
                 ),
             );
         }
 
-        $work = $this->cacheDirectory . '/.extract-' . bin2hex(random_bytes(6));
-        $zipFile = $work . '.zip';
-
-        try {
-            file_put_contents($zipFile, $archive);
-            $zip = new ZipArchive();
-
-            if ($zip->open($zipFile) !== true || !$zip->extractTo($work)) {
-                throw new SetupFailed(
-                    sprintf(
-                        'Could not extract the SQLite integration archive into %s.',
-                        $work,
-                    ),
-                );
-            }
-
-            $zip->close();
-            $extracted = $work . '/' . self::ARCHIVE_ROOT;
-
-            if (!self::isPluginDirectory($extracted)) {
-                throw new SetupFailed(
-                    sprintf(
-                        'The SQLite integration archive %s lacks %s/%s.',
-                        $this->version,
-                        self::ARCHIVE_ROOT,
-                        implode(' or ', self::REQUIRED_FILES),
-                    ),
-                );
-            }
-
-            // A parallel run may have won the race; its copy is identical.
-            if (
-                !@rename($extracted, $target) &&
-                !self::isPluginDirectory($target)
-            ) {
-                throw new SetupFailed(
-                    sprintf(
-                        'Could not move the SQLite integration into %s.',
-                        $target,
-                    ),
-                );
-            }
-        } finally {
-            @unlink($zipFile);
-            Filesystem::remove($work);
-        }
-
-        // Releases pinned by earlier versions of this package.
-        foreach (
-            (array) glob(
-                $this->cacheDirectory . '/sqlite-database-integration-*',
-                GLOB_ONLYDIR,
-            )
-            as $old
-        ) {
-            if (is_string($old) && $old !== $target) {
-                Filesystem::remove($old);
-            }
-        }
+        return rtrim((string) realpath($directory), '/');
     }
 
-    private static function httpGet(string $url): string
+    private static function composerInstallPath(string $package): ?string
     {
-        $context = stream_context_create([
-            'http' => [
-                'timeout' => 30,
-                'follow_location' => 1,
-                'ignore_errors' => false,
-            ],
-        ]);
-        $body = @file_get_contents($url, false, $context);
-
-        if ($body === false) {
-            throw new SetupFailed(
-                sprintf(
-                    "Could not download the SQLite integration from %s: %s.\n%s",
-                    $url,
-                    error_get_last()['message'] ?? 'unknown error',
-                    self::OFFLINE_HINT,
-                ),
-            );
+        if (!InstalledVersions::isInstalled($package)) {
+            return null;
         }
 
-        return $body;
+        return InstalledVersions::getInstallPath($package);
     }
 }

@@ -3,7 +3,21 @@
     "description": "Run PHPUnit integration tests against real WordPress, in-process, on SQLite.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["wordpress", "phpunit", "sqlite", "testing"],
+    "keywords": [
+        "wordpress",
+        "phpunit",
+        "sqlite",
+        "testing"
+    ],
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://repo.wp-packages.org",
+            "only": [
+                "wp-plugin/*"
+            ]
+        }
+    ],
     "autoload": {
         "psr-4": {
             "Gebruederheitz\\WpTestSupport\\": "src/"
@@ -22,9 +36,7 @@
     ],
     "require": {
         "php": ">=8.3",
-        "ext-openssl": "*",
         "ext-pdo_sqlite": "*",
-        "ext-zip": "*",
         "composer-runtime-api": "^2.2",
         "phpunit/phpunit": "^12.5.13"
     },
@@ -32,10 +44,18 @@
         "johnpbloch/wordpress-core": "7.1.*@stable",
         "phpstan/phpstan": "^2.3.7",
         "phpstan/phpstan-deprecation-rules": "^2.0",
-        "szepeviktor/phpstan-wordpress": "^v2.0.4"
+        "szepeviktor/phpstan-wordpress": "^v2.0.4",
+        "wp-plugin/sqlite-database-integration": "^3.1"
+    },
+    "conflict": {
+        "composer/installers": "<1.9",
+        "wp-plugin/sqlite-database-integration": "<3.1",
+        "wpackagist-plugin/sqlite-database-integration": "<3.1"
     },
     "suggest": {
-        "johnpbloch/wordpress-core": "The WordPress core the tests boot; found automatically when installed."
+        "johnpbloch/wordpress-core": "The WordPress core the tests boot; found automatically when installed.",
+        "wp-plugin/sqlite-database-integration": "The SQLite integration the tests run WordPress on (from repo.wp-packages.org); found automatically when installed. This or the WPackagist package is required.",
+        "wpackagist-plugin/sqlite-database-integration": "The same plugin from WPackagist."
     },
     "scripts": {
         "lint": "phpstan analyse -c .phpstan.neon --memory-limit=2G",
@@ -45,6 +65,16 @@
         "platform": {
             "php": "8.3.0"
         },
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "composer/installers": true
+        }
+    },
+    "extra": {
+        "installer-paths": {
+            "vendor/wp-plugins/{$name}/": [
+                "wp-plugin/sqlite-database-integration"
+            ]
+        }
     }
 }

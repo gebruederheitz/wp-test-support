@@ -10,17 +10,19 @@ PHPUnit integration tests against real WordPress, in-process, on SQLite. Root na
 
 Public API: `Config`, `WordPress` (`configure()`, `boot()`, `isLoaded()`, `sentMail()`), `TestCase`, the trait
 `IsolatesWordPressState`, `Exception\SetupFailed`, `Exception\WordPressDied`, and `Sqlite\SqliteIntegration` (its
-version pin). Everything in `src/Internal/` is `@internal` and may change in any release.
+package names and minimum version). Everything in `src/Internal/` is `@internal` and may change in any release.
 
 ## Licence constraint
 
 The package is MIT. **Never commit WordPress core files, files of the SQLite integration plugin (including its
 `db.copy` drop-in template), or code from wordpress-develop's test framework (`wp-phpunit`)**, copied or modified:
-they are GPL, and GPL code can't be relicensed as MIT. The `db.php` drop-in is generated at runtime from the installed
-plugin's `db.copy` (`SqliteIntegration::writeDropIn()`, into the temp `wp-content`), and the per-test isolation is written against
-WordPress's public API without the upstream test framework as a source. Use the plugin's built release (the GitHub
-release zip), not its source tree, where `wp-includes/database` is a symlink into another package. Composite actions
-are our own YAML; don't paste upstream scripts (e.g. `wp-setup.sh`) into them.
+they are GPL, and GPL code can't be relicensed as MIT. Core and the plugin are installed from upstream through
+Composer (the plugin's wordpress.org build, by `composer/installers` into the gitignored `vendor/wp-plugins/`), here
+and in consumers, and never committed. The `db.php` drop-in is generated at runtime from the installed plugin's
+`db.copy` (`SqliteIntegration::writeDropIn()`, into the temp `wp-content`), and the per-test isolation is written
+against WordPress's public API without the upstream test framework as a source. Use the plugin's built release, not
+its source tree, where `wp-includes/database` is a symlink into another package. Composite actions are our own YAML;
+don't paste upstream scripts (e.g. `wp-setup.sh`) into them.
 
 ## Commands
 
@@ -51,7 +53,8 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
 
 - `WordPress::boot()` (called from the `#[BeforeClass]` hook of `IsolatesWordPressState`, once per process) resolves
   core (`Internal\CoreLocator`: config → env → `Composer\InstalledVersions`), the SQLite integration
-  (`Sqlite\SqliteIntegration`: pinned GitHub release, SHA-256 checked, cached in `vendor/.cache/wp-test-support`),
+  (`Sqlite\SqliteIntegration`: config → env → `Composer\InstalledVersions` for `wp-plugin/…`, then
+  `wpackagist-plugin/…`; at least `MINIMUM_VERSION`, read from the `load.php` header),
   creates a temp dir with `content/` (`WP_CONTENT_DIR`, `db.php` generated from `db.copy`) and the database file, runs the install
   subprocess, then loads WordPress in-process. Any `Throwable` is wrapped in `SetupFailed`, memoised and rethrown:
   a half-loaded WordPress can't be loaded again. `Internal\FunctionConflicts` refuses to load when WordPress
@@ -94,8 +97,8 @@ the minimum WordPress version}, and `task lint` on the versions in `.tool-versio
 `phpunit.xml.dist` has two suites with the strict settings used across the libraries (deprecations, notices,
 warnings and risky tests fail; deprecations only when first-party, see Architecture).
 
-- `tests/Unit/`: logic that runs without WordPress (locator, SQLite download/verify/extract with an injected
-  downloader, which deprecations `ErrorCollector` ignores).
+- `tests/Unit/`: logic that runs without WordPress (the core and SQLite integration locators with an injected
+  install path, the drop-in, which deprecations `ErrorCollector` ignores).
 - `tests/Integration/`: boots WordPress through the package itself with the fixtures in `tests/Fixtures/` (a classic
   theme, a plugin with an activation hook and an admin page). `SetupFailureTest` runs broken configurations in
   subprocesses (`tests/Fixtures/processes/boot.php`), since WordPress loads only once per process.
@@ -112,5 +115,8 @@ warnings and risky tests fail; deprecations only when first-party, see Architect
 - `task release` runs release-it from `util/` (config `util/.release-it.yaml`): it must run on `main`, asks for the
   version, bumps `util/package.json`, commits, tags, **pushes** and opens a GitHub release in the browser. Only run it
   when the user asks for a release. Composer versions come from the git tags.
-- Bumping the SQLite integration: change `VERSION` and `SHA256` in `src/Sqlite/SqliteIntegration.php` together (the
-  checksum GitHub lists for the release asset `plugin-sqlite-database-integration.zip`), then run the suites.
+- The SQLite integration is a peer dependency: consumers require it (README, Installation); this repository has it in
+  `require-dev` from the WP Packages repository, and Dependabot bumps it. Raising the minimum plugin version means
+  changing `SqliteIntegration::MINIMUM_VERSION`, the `conflict` entries and the `require-dev` constraint together
+  (CI's lowest row installs the lowest release `require-dev` allows). `composer/installers` conflicts below 1.9:
+  older releases lack Composer 2 support, and 1.0.0 still resolves and breaks the install of WordPress core.

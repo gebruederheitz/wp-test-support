@@ -8,8 +8,8 @@ the test process and puts WordPress state back after every test. A run with a ha
 
 ## Requirements
 
-- PHP and PHPUnit as required in [`composer.json`](composer.json), with the `pdo_sqlite`, `zip` and `openssl`
-  extensions, and `allow_url_fopen` on for the download. Even as a dev dependency, these constraints apply to your
+- PHP and PHPUnit as required in [`composer.json`](composer.json), with the `pdo_sqlite` extension. Even as a dev
+  dependency, these constraints apply to your
   whole lock file: a library adopting this package first raises its minimum PHP (`require.php` and
   `config.platform.php`) to this package's and moves its tests to the same PHPUnit major version.
 - Hand-made stand-ins for WordPress functions (e.g. `add_action()` defined in a unit-test bootstrap) must not be
@@ -17,16 +17,50 @@ the test process and puts WordPress state back after every test. A run with a ha
   defined.
 - WordPress core installed through Composer, usually `johnpbloch/wordpress-core` as a dev dependency. WordPress 6.4
   is the oldest version supported (see [WordPress versions](#wordpress-versions)).
-- Network access on the first run, to download the SQLite integration (see [SQLite integration](#sqlite-integration)).
+- The [SQLite integration](#sqlite-integration) plugin installed through Composer, 3.1.0 or later.
 
 ## Installation
 
-```bash
-composer require --dev gebruederheitz/wp-test-support johnpbloch/wordpress-core
+Your project requires WordPress core and the SQLite integration plugin itself, next to this package. The plugin comes
+from the [WP Packages](https://wp-packages.org) repository, which Composer only reads from your own `composer.json`.
+Add the repository, allow `composer/installers` (the plugin requires it) and tell it where to put the plugin, so it
+doesn't create a `wp-content/` directory in your project:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://repo.wp-packages.org",
+            "only": ["wp-plugin/*"]
+        }
+    ],
+    "config": {
+        "allow-plugins": {
+            "composer/installers": true
+        }
+    },
+    "extra": {
+        "installer-paths": {
+            "vendor/wp-plugins/{$name}/": ["wp-plugin/sqlite-database-integration"]
+        }
+    }
+}
 ```
 
-The package finds WordPress core wherever Composer installed it, including the `extra.wordpress-install-dir` of
-`johnpbloch/wordpress-core-installer`.
+```bash
+composer require --dev gebruederheitz/wp-test-support johnpbloch/wordpress-core wp-plugin/sqlite-database-integration
+```
+
+From [WPackagist](https://wpackagist.org) instead, use this repository entry and require
+`wpackagist-plugin/sqlite-database-integration`, which also replaces the package name in `installer-paths`:
+
+```json
+{ "type": "composer", "url": "https://wpackagist.org", "only": ["wpackagist-plugin/*"] }
+```
+
+The package finds WordPress core and the plugin wherever Composer installed them, including the
+`extra.wordpress-install-dir` of `johnpbloch/wordpress-core-installer`.
 
 ## Setup
 
@@ -61,8 +95,7 @@ Every argument is optional:
 | `admin` | `false` | Load WordPress as an admin request: `WP_ADMIN` is set and `wp-admin/includes/admin.php` is loaded. WordPress's own admin menu (`wp-admin/menu.php`) is not built and no screen is set: fire `admin_menu` in the test. |
 | `beforeLoad` | – | Closure run before `wp-settings.php`. Only the plugin API is loaded: use `add_action()` / `add_filter()` to act on hooks that fire while WordPress loads. |
 | `afterLoad` | – | Closure run once WordPress is loaded (after `init` and `wp_loaded`). |
-| `sqliteDirectory` | env `WP_TEST_SUPPORT_SQLITE_DIR` | A copy of the SQLite integration plugin on disk, instead of the download. |
-| `cacheDirectory` | `vendor/.cache/wp-test-support` | Where the downloaded SQLite integration is kept. |
+| `sqliteDirectory` | env `WP_TEST_SUPPORT_SQLITE_DIR` | A copy of the SQLite integration plugin on disk, instead of the one Composer installed. |
 
 To act on a hook that fires while WordPress loads, add it before the load:
 
@@ -235,16 +268,14 @@ doesn't run.
 
 ## SQLite integration
 
-WordPress runs on the official [SQLite integration](https://github.com/WordPress/sqlite-database-integration). The
-package pins one release (`VERSION` and `SHA256` in [`src/Sqlite/SqliteIntegration.php`](src/Sqlite/SqliteIntegration.php)),
-downloads it from GitHub on the first run, checks its SHA-256 checksum and keeps it in the cache directory
-(`vendor/.cache/wp-test-support`). When an update of this package pins another release, the next run downloads it
-and removes the older ones. In CI, cache that directory in a step of its own (see [CI](#ci)).
+WordPress runs on the official [SQLite integration](https://github.com/WordPress/sqlite-database-integration), which
+your project requires through Composer (see [Installation](#installation)). Its version lives in your
+`composer.lock`, and Dependabot or `composer update` bump it. Releases before 3.1.0, which don't take the database
+file from `DB_PATH`, conflict with this package; a copy configured by hand is checked for that version too.
 
-The download uses PHP's own HTTP client, which ignores `HTTPS_PROXY`. To work offline, behind a proxy, or with
-another copy, point `Config::$sqliteDirectory` or `WP_TEST_SUPPORT_SQLITE_DIR` at an
-extracted plugin directory (the one holding `db.copy` and `wp-includes/sqlite/db.php`). The `db.php` drop-in
-WordPress needs is generated from the plugin's own `db.copy` template in a temporary `wp-content` directory on every run.
+To use another copy, point `Config::$sqliteDirectory` or `WP_TEST_SUPPORT_SQLITE_DIR` at the plugin directory (the
+one holding `db.copy`, `load.php` and `wp-includes/sqlite/db.php`). The `db.php` drop-in WordPress needs is generated
+from the plugin's own `db.copy` template in a temporary `wp-content` directory on every run.
 
 ## CI
 
@@ -261,16 +292,8 @@ steps:
   - name: Use WordPress ${{ matrix.wordpress }}
     if: matrix.wordpress != 'locked'
     run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
-  # The SQLite integration, keyed on the file that pins its version.
-  - uses: actions/cache@v6
-    with:
-      path: vendor/.cache/wp-test-support
-      key: wp-test-support-sqlite-${{ hashFiles('vendor/gebruederheitz/wp-test-support/src/Sqlite/SqliteIntegration.php') }}
   - run: vendor/bin/phpunit --testsuite integration
 ```
-
-A cache of `vendor/` alone isn't enough: it is saved once per `composer.lock`, possibly by a job that never ran the
-integration tests and so holds no download.
 
 This repository's own workflow, [`.github/workflows/test.yml`](.github/workflows/test.yml), is a complete example.
 
@@ -284,5 +307,4 @@ on PHP 8.6); the setup and the recommended PHPUnit configuration ignore them.
 ## License
 
 This package is released under [the MIT License](LICENSE). It bundles neither WordPress nor the SQLite integration
-plugin: both are licensed GPL-2.0-or-later and are installed from upstream (WordPress through Composer, the plugin as
-its release download). Running the tests loads them, together with this package and your code, in one PHP process.
+plugin: both are licensed GPL-2.0-or-later, and your project installs them from upstream through Composer. Running the tests loads them, together with this package and your code, in one PHP process.
