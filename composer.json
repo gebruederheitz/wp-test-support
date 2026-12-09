@@ -48,6 +48,7 @@
         "wp-plugin/sqlite-database-integration": "^3.1"
     },
     "conflict": {
+        "composer/installers": "<1.9",
         "wp-plugin/sqlite-database-integration": "<3.1",
         "wpackagist-plugin/sqlite-database-integration": "<3.1"
     },

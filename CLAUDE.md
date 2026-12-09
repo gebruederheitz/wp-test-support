@@ -118,4 +118,5 @@ warnings and risky tests fail; deprecations only when first-party, see Architect
 - The SQLite integration is a peer dependency: consumers require it (README, Installation); this repository has it in
   `require-dev` from the WP Packages repository, and Dependabot bumps it. Raising the minimum plugin version means
   changing `SqliteIntegration::MINIMUM_VERSION`, the `conflict` entries and the `require-dev` constraint together
-  (CI's lowest row installs the lowest release `require-dev` allows).
+  (CI's lowest row installs the lowest release `require-dev` allows). `composer/installers` conflicts below 1.9:
+  older releases lack Composer 2 support, and 1.0.0 still resolves and breaks the install of WordPress core.
