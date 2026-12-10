@@ -13,104 +13,20 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The shared PHP library workflows; their inputs' descriptions and the README
+# of gebruederheitz/actions say what each does. The PHP lines come from
+# php-library-test's default (the PHP support policy).
 jobs:
-  # Every supported PHP line against the WordPress core composer.lock pins
-  # (the latest release, through Dependabot) and against the minimum
-  # WordPress version this package supports.
-  # Prebuilt PHP from setup-php, so no PHP is compiled here.
+  # Every PHP line against the WordPress in composer.lock and against the
+  # minimum WordPress version (keep it in step with the conflict entry in
+  # composer.json and CoreLocator::MINIMUM_VERSION, see CLAUDE.md), plus a row
+  # with the lowest versions composer.json allows. Runs `task ci:test`.
   test:
-    name: Test (PHP ${{ matrix.php }}, ${{ matrix.lowest && 'lowest WordPress, PHPUnit and SQLite integration' || format('WordPress {0}', matrix.wordpress) }}${{ matrix.canary && ', canary' || '' }})
-    runs-on: ubuntu-latest
-    # A canary may fail without failing the workflow.
-    continue-on-error: ${{ matrix.canary }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Every supported PHP minor line, from require.php in composer.json to
-        # the newest one the package supports. Raising the minimum means
-        # changing require.php and config.platform.php in composer.json as well.
-        php: ['8.3', '8.4', '8.5', '8.6']
-        # "locked": the version in composer.lock (Dependabot bumps it to each
-        # new release). The other entry is the minimum WordPress version, in
-        # its latest patch release. Raising the minimum moves it in all of
-        # these places together: this entry; in composer.json, the conflict
-        # entry and the require-dev lower bound; CoreLocator::MINIMUM_VERSION;
-        # the README's Requirements, CI example and WordPress versions.
-        wordpress: ['locked', '6.4']
-        # false: WordPress, PHPUnit and the SQLite integration as composer.lock
-        # pins them. The include entry below adds the lowest releases
-        # composer.json allows (WordPress's x.y.0 included): PHPUnit's floor
-        # is the first release that classifies deprecations as
-        # DeprecationReportingTest expects, the plugin's is
-        # SqliteIntegration::MINIMUM_VERSION.
-        lowest: [false]
-        canary: [false]
-        include:
-          - php: '8.3'
-            wordpress: locked
-            lowest: true
-            canary: false
-        # Canaries: PHP lines not supported yet, tested early without blocking.
-        # Add one as an include entry, e.g. `- php: '8.7'` with
-        # `wordpress: locked`, `lowest: false` and `canary: true`.
+    uses: gebruederheitz/actions/.github/workflows/php-library-test.yml@v1
+    with:
+      wordpress-versions: '["locked", "6.4"]'
+      include: '[{"php": "8.3", "dependencies": "lowest"}]'
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up PHP ${{ matrix.php }}
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          coverage: none
-          tools: composer
-
-      - name: Set up go-task
-        uses: go-task/setup-task@v2
-
-      - name: Composer Cache
-        uses: gebruederheitz/actions/composer-cache@v1
-
-      - name: Use WordPress ${{ matrix.wordpress }}
-        if: matrix.wordpress != 'locked'
-        run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
-
-      - name: Use the lowest WordPress, PHPUnit and SQLite integration
-        if: matrix.lowest
-        run: composer update --no-interaction --prefer-lowest --with-all-dependencies johnpbloch/wordpress-core phpunit/phpunit wp-plugin/sqlite-database-integration
-
-      - name: Run the test suites
-        run: task test
-
-  # Prettier and PHPStan on the PHP line and the Node.js version pinned in
-  # .tool-versions (setup-php takes the minor line only and installs its
-  # newest patch).
+  # Prettier and PHPStan on the versions in .tool-versions. Runs `task ci:lint`.
   lint:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version-file: .tool-versions
-          coverage: none
-          tools: composer
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Set up go-task
-        uses: go-task/setup-task@v2
-
-      - name: Composer Cache
-        uses: gebruederheitz/actions/composer-cache@v1
-
-      - name: Run the linting suite
-        run: task lint
+    uses: gebruederheitz/actions/.github/workflows/php-library-lint.yml@v1

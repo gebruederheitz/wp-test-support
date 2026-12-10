@@ -7,6 +7,16 @@ tasks:
     desc: Run basic linting with prettier & phpstan
     deps: [install]
     cmds:
+      - task: lint:run
+
+  ci:lint:
+    desc: Run the linters as CI does, on the dependencies already installed (gebruederheitz/actions php-library-lint)
+    cmds:
+      - task: lint:run
+
+  lint:run:
+    internal: true
+    cmds:
       - task: lint:js
       - composer lint
 
@@ -24,6 +34,16 @@ tasks:
       - phpunit.xml.dist
       - composer.lock
       - .tool-versions
+    cmds:
+      - task: test:run
+
+  ci:test:
+    desc: Run the test suites as CI does, on the dependencies the CI row installed (gebruederheitz/actions php-library-test); installs nothing, so it never undoes the row
+    cmds:
+      - task: test:run
+
+  test:run:
+    internal: true
     cmds:
       - php --version | head -n 1
       # phpunit only loads what the tests use, so lint every file as well;

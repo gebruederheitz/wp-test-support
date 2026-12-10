@@ -13,6 +13,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Covers the actions in .github/workflows and the reusable workflows it
+  # calls (gebruederheitz/actions/.github/workflows/…@v1).
   - package-ecosystem: github-actions
     directory: /
     schedule:

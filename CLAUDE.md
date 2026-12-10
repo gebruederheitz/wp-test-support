@@ -43,16 +43,24 @@ WP_TEST_SUPPORT_WORDPRESS_DIR=/path/to/other/core vendor/bin/phpunit --testsuite
 PHPStan runs without a baseline. Where WordPress hands over `mixed` (globals, untyped returns), narrow it with real checks
 or test assertions; a `@phpstan-ignore` needs an identifier and a reason, and only where typing would change behaviour.
 
-CI (`.github/workflows/test.yml`) runs `task test` on every supported PHP line × {WordPress in `composer.lock`,
-the minimum WordPress version}, and `task lint` on the versions in `.tool-versions`. The lock follows the latest
-WordPress release (`require-dev` has no upper bound, Dependabot proposes each release); the minimum is the `conflict`
-entry for `johnpbloch/wordpress-core` (and `CoreLocator::MINIMUM_VERSION` for a configured core), tested by the
-minimum-version matrix entry and CI's lowest row; the comment on that matrix entry lists every place it is written.
+CI (`.github/workflows/test.yml`) calls the shared workflows of gebruederheitz/actions (`php-library-test` and
+`php-library-lint`, `@v1`; their README and input descriptions say what they do). They install the dependencies,
+adjust them to the row, then run `task ci:test` (every PHP line of the workflow's default list × {WordPress in
+`composer.lock`, the minimum WordPress version}, plus a row with every dependency at its lowest allowed version) and
+`task ci:lint` (on `.tool-versions`). `ci:test` and `ci:lint` run the same internal tasks as `test` and `lint`, but
+install nothing, so they never undo a row. The stable check is `test / Result`; the row names change with the PHP list.
+
+The lock follows the latest WordPress release (`require-dev` has no upper bound, Dependabot proposes each release);
+the minimum is the `conflict` entry for `johnpbloch/wordpress-core` (and `CoreLocator::MINIMUM_VERSION` for a
+configured core), tested by the minimum's entry in `wordpress-versions` and the lowest row. Raising it moves all of
+these together: that entry in `.github/workflows/test.yml`; the `conflict` entry and the `require-dev` lower bound in
+`composer.json`; `CoreLocator::MINIMUM_VERSION`; the README's Requirements, CI example and WordPress versions.
 
 ## PHP versions
 
-- **Minimum supported:** `require.php` in `composer.json`; `config.platform.php` matches it, and the CI `php` matrix
-  starts there. Raise them together. Code in `src/` and `resources/` must run on the minimum (e.g. no
+- **Minimum supported:** `require.php` in `composer.json`; `config.platform.php` matches it. The shared test
+  workflow's PHP list (its `php-versions` default) should start there; it warns when it doesn't, and the lowest row
+  in `.github/workflows/test.yml` names that line. Raise them together. Code in `src/` and `resources/` must run on the minimum (e.g. no
   `new Foo()->bar()` without parentheses before PHP 8.4); prettier reads the version from `composer.json`.
 - **Development:** `.tool-versions`.
 
@@ -86,8 +94,8 @@ minimum-version matrix entry and CI's lowest row; the comment on that matrix ent
   `<source>`. Calls to deprecated WordPress API count as indirect at runtime (WordPress raises them from its own
   `_deprecated_*()` functions) and are left to PHPStan's deprecation rules (`.phpstan.neon`). The PHPUnit
   constraint's floor is the first release whose classification passes `DeprecationReportingTest` (earlier 12.5
-  releases count PHP deprecations in third-party code called from ours as direct); a CI row runs the lowest
-  allowed PHPUnit.
+  releases count PHP deprecations in third-party code called from ours as direct); CI's lowest-dependencies row
+  runs it.
 - `IsolatesWordPressState` snapshots before `setUp()` and restores after `tearDown()` via `Internal\StateSnapshot`
   (an un-restored snapshot is restored before the next is taken): cloned `WP_Hook`s; every global by value, with
   globals added during the test unset (superglobals and a few `require_once`-created core globals excepted); the
