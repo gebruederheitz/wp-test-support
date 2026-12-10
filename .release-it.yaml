@@ -1,6 +1,7 @@
 git:
   commitMessage: "chore: Release v${version}"
   requireBranch: main
+  tagName: "v${version}"
 github:
   release: true
   web: true
