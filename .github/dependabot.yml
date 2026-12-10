@@ -13,6 +13,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Only the reusable workflows in .github/workflows/test.yml
+  # (gebruederheitz/actions/…@v1). The major tag moves with each minor
+  # release, so a pull request comes only for a new major. The actions those
+  # workflows use are pinned, and updated, in gebruederheitz/actions.
   - package-ecosystem: github-actions
     directory: /
     schedule:

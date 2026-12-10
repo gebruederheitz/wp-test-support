@@ -279,23 +279,31 @@ from the plugin's own `db.copy` template in a temporary `wp-content` directory o
 
 ## CI
 
-Run the integration suite once per WordPress version by changing the core dependency before the tests. In a GitHub
-Actions matrix:
+The shared workflows of [gebruederheitz/actions](https://github.com/gebruederheitz/actions) run a library's tests on
+every PHP line PHP still supports (the default of `php-versions` in its `php-library-test.yml`), crossed with the
+WordPress versions you list, and its linters on the versions in `.tool-versions`. A caller, with the minimum WordPress
+version and a row with the lowest dependencies on your oldest PHP line:
 
 ```yaml
-strategy:
-  matrix:
-    php: ['8.3', '8.4']
-    wordpress: ['locked', '6.4']
-steps:
-  # ... checkout, PHP, Composer cache, composer install
-  - name: Use WordPress ${{ matrix.wordpress }}
-    if: matrix.wordpress != 'locked'
-    run: composer require --dev --no-interaction --update-with-all-dependencies "johnpbloch/wordpress-core:${{ matrix.wordpress }}.*"
-  - run: vendor/bin/phpunit --testsuite integration
+jobs:
+  test:
+    uses: gebruederheitz/actions/.github/workflows/php-library-test.yml@v1
+    with:
+      wordpress-versions: '["locked", "6.4"]'
+      include: '[{"php": "8.3", "dependencies": "lowest"}]'
+  lint:
+    uses: gebruederheitz/actions/.github/workflows/php-library-lint.yml@v1
 ```
 
-This repository's own workflow, [`.github/workflows/test.yml`](.github/workflows/test.yml), is a complete example.
+`locked` keeps the WordPress in your `composer.lock`; any other version switches the row to that minor through
+Composer, so your `require-dev` constraint must allow it (e.g. `>=6.4`). The workflows install and adjust the
+dependencies, then run `task ci:test` and `task ci:lint` from your Taskfile, which must not undo the row: no
+`composer update`, no reset of `composer.json` or `composer.lock`, no deleting `vendor/` (an install is redundant).
+The lint job reads both PHP and Node.js from your `.tool-versions` and runs `npm ci` next to a root
+`package-lock.json` (another path through its `node-dependency-path` input). Require `test / Result` and `lint / Lint`
+in branch protection: the rows' names change with the PHP list. The README of gebruederheitz/actions describes the
+inputs and the task contract; this repository's [`.github/workflows/test.yml`](.github/workflows/test.yml) and
+`Taskfile.yaml` are a complete example.
 
 ## WordPress versions
 
