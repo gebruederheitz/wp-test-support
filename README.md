@@ -297,10 +297,13 @@ jobs:
 
 `locked` keeps the WordPress in your `composer.lock`; any other version switches the row to that minor through
 Composer, so your `require-dev` constraint must allow it (e.g. `>=6.4`). The workflows install and adjust the
-dependencies, then run `task ci:test` and `task ci:lint` from your Taskfile, which must not install or update anything
-themselves. Require `test / Result` and `lint / Lint` in branch protection: the rows' names change with the PHP list.
-Their README describes the inputs and the task contract; this repository's
-[`.github/workflows/test.yml`](.github/workflows/test.yml) and `Taskfile.yaml` are a complete example.
+dependencies, then run `task ci:test` and `task ci:lint` from your Taskfile, which must not undo the row: no
+`composer update`, no reset of `composer.json` or `composer.lock`, no deleting `vendor/` (an install is redundant).
+The lint job reads both PHP and Node.js from your `.tool-versions` and runs `npm ci` next to a root
+`package-lock.json` (another path through its `node-dependency-path` input). Require `test / Result` and `lint / Lint`
+in branch protection: the rows' names change with the PHP list. The README of gebruederheitz/actions describes the
+inputs and the task contract; this repository's [`.github/workflows/test.yml`](.github/workflows/test.yml) and
+`Taskfile.yaml` are a complete example.
 
 ## WordPress versions
 

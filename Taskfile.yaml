@@ -9,8 +9,10 @@ tasks:
     cmds:
       - task: lint:run
 
+  # Run by gebruederheitz/actions' php-library-lint after composer install and
+  # npm ci.
   ci:lint:
-    desc: Run the linters as CI does, on the dependencies already installed (gebruederheitz/actions php-library-lint)
+    desc: Lint as CI does, on dependencies already installed (no install step)
     cmds:
       - task: lint:run
 
@@ -37,8 +39,11 @@ tasks:
     cmds:
       - task: test:run
 
+  # Run by gebruederheitz/actions' php-library-test on each row, after it has
+  # installed and adjusted the dependencies; installing nothing, it never
+  # undoes the row.
   ci:test:
-    desc: Run the test suites as CI does, on the dependencies the CI row installed (gebruederheitz/actions php-library-test); installs nothing, so it never undoes the row
+    desc: Test as CI does, on the dependencies a CI row has set up (no install or update step)
     cmds:
       - task: test:run
 

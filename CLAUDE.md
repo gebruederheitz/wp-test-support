@@ -34,14 +34,17 @@ Tooling runs through [go-task](https://taskfile.dev) (`Taskfile.yaml`). Node and
 task install    # composer install + npm install
 task test       # php -l, then the unit suite, then the integration suite (separate processes)
 task lint       # prettier check on src/, resources/, tests/ + phpstan (level and paths in .phpstan.neon)
+task ci:test    # what CI runs per row: syntax check + both suites, no install step
+task ci:lint    # what CI runs for lint: prettier check + phpstan, no install step
 task prettier   # prettier --write on the same paths
 task release    # lint, then release-it (see Releases)
 vendor/bin/phpunit --testsuite integration --filter BlockTest
 WP_TEST_SUPPORT_WORDPRESS_DIR=/path/to/other/core vendor/bin/phpunit --testsuite integration  # another WordPress
 ```
 
-PHPStan runs without a baseline. Where WordPress hands over `mixed` (globals, untyped returns), narrow it with real checks
-or test assertions; a `@phpstan-ignore` needs an identifier and a reason, and only where typing would change behaviour.
+PHPStan runs without a baseline. Where WordPress hands over `mixed` (globals, untyped returns), narrow it with real
+checks or test assertions; a `@phpstan-ignore` needs an identifier and a reason, and only where typing would change
+behaviour.
 
 CI (`.github/workflows/test.yml`) calls the shared workflows of gebruederheitz/actions (`php-library-test` and
 `php-library-lint`, `@v1`; their README and input descriptions say what they do). They install the dependencies,
@@ -60,8 +63,9 @@ these together: that entry in `.github/workflows/test.yml`; the `conflict` entry
 
 - **Minimum supported:** `require.php` in `composer.json`; `config.platform.php` matches it. The shared test
   workflow's PHP list (its `php-versions` default) should start there; it warns when it doesn't, and the lowest row
-  in `.github/workflows/test.yml` names that line. Raise them together. Code in `src/` and `resources/` must run on the minimum (e.g. no
-  `new Foo()->bar()` without parentheses before PHP 8.4); prettier reads the version from `composer.json`.
+  in `.github/workflows/test.yml` names that line. Raise them together. Code in `src/` and `resources/` must run on
+  the minimum (e.g. no `new Foo()->bar()` without parentheses before PHP 8.4); prettier reads the version from
+  `composer.json`.
 - **Development:** `.tool-versions`.
 
 ## Architecture
