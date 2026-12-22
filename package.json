@@ -19,7 +19,7 @@
     "homepage": "https://github.com/gebruederheitz/wp-test-support#readme",
     "dependencies": {
         "@prettier/plugin-php": "^0.26.0",
-        "prettier": "^3.10.2",
+        "prettier": "^3.10.3",
         "release-it": "^21.2.0"
     }
 }
